@@ -4,6 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const disks = require('./lib/disks');
 const { textReport } = require('./lib/layout');
+const { createQueue } = require('./lib/queue');
+
+const queue = createQueue({ read: disks.listDisks, execute: disks.execute });
 
 const SITE = 'https://jkusa87-art.github.io/';
 const MAIL = 'j.kusa87@gmail.com';
@@ -18,10 +21,20 @@ function createWindow() {
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.on('close', (e) => {
+    if (!queue.busy) return;
+    e.preventDefault();
+    dialog.showMessageBox(win, { type: 'warning', message: 'Trwa zmiana na dysku. Zamknięcie programu lub wyłączenie komputera może uszkodzić dane.' });
+  });
   win.on('closed', () => { win = null; });
 }
 
-ipcMain.handle('disks:list', async () => { last = await disks.listDisks(); return last; });
+const keep = (s) => { last = s; return s; };
+ipcMain.handle('disks:list', async () => keep(await queue.load()));
+ipcMain.handle('queue:add', (_e, op) => keep(queue.add(op)));
+ipcMain.handle('queue:undo', () => keep(queue.undo()));
+ipcMain.handle('queue:clear', () => keep(queue.clear()));
+ipcMain.handle('queue:run', async (_e, confirm) => keep(await queue.run(confirm, (p) => { if (win) win.webContents.send('queue:progress', p); })));
 ipcMain.handle('part:size', (_e, { disk, partition }) => disks.supportedSize(disk, partition));
 ipcMain.handle('report:save', async () => {
   if (!last) return null;

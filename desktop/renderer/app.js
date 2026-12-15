@@ -9,6 +9,8 @@
     return `${v.toFixed(i < 2 ? 0 : 2).replace('.', ',')} ${u[i]}`;
   };
   let data = null, disk = 0, seg = 0;
+  const MiB = 1024 * 1024;
+  const clean = (e) => String(e.message || e).replace(/^Error invoking remote method '[^']+': Error: /, '');
 
   const name = (s) => s.free ? 'Nieprzydzielone' : s.letter ? `${s.letter}:${s.volume && s.volume.label ? ' ' + s.volume.label : ''}` : (s.volume && s.volume.label) || { efi: 'EFI', msr: 'MSR', recovery: 'Odzyskiwanie' }[s.kind] || `Partycja ${s.number}`;
   const fsName = (s) => s.free ? '' : (s.volume && s.volume.fs) || 'brak systemu plików';
@@ -20,7 +22,7 @@
       <div class="map${di === disk ? ' sel' : ''}">
         <div class="info" data-d="${di}" data-s="0"><b>Dysk ${d.number} · ${fb(d.size)}</b><div class="m" title="${esc(d.model)}">${esc(d.model)}</div>${esc(d.style)} · ${esc(d.bus)}${d.offline ? ' · offline' : ''}</div>
         <div class="bar">${d.segments.map((s, si) => `
-          <button class="seg k-${s.free ? 'free free' : s.kind}${di === disk && si === seg ? ' sel' : ''}" data-d="${di}" data-s="${si}" title="${esc(name(s))} · ${fb(s.size)}">
+          <button class="seg${s.pending ? ' pending' : ''} k-${s.free ? 'free free' : s.kind}${di === disk && si === seg ? ' sel' : ''}" data-d="${di}" data-s="${si}" title="${esc(name(s))} · ${fb(s.size)}">
             ${usedOf(s) != null ? `<i data-w="${Math.round((usedOf(s) / s.volume.size) * 100)}"></i>` : ''}<span>${esc(name(s))}</span><span>${fb(s.size)}</span>
           </button>`).join('')}</div>
       </div>`).join('');
@@ -41,12 +43,93 @@
     $('#partTitle').textContent = name(s);
     const flags = s.free ? '' : [s.boot && 'rozruchowa (Windows)', s.system && 'systemowa', s.active && 'aktywna', s.hidden && 'ukryta'].filter(Boolean).join(', ');
     $('#part').innerHTML = (s.hint ? `<div class="hint">${esc(s.hint)}</div>` : '') +
-      (!s.free && s.volume && s.volume.fs === 'NTFS' ? '<button id="btnSize">Sprawdź, ile da się zmniejszyć</button><div id="sizeOut" class="note"></div>' : '') +
+      (!s.free && !s.pending && s.volume && s.volume.fs === 'NTFS' ? '<button id="btnSize">Sprawdź, ile da się zmniejszyć</button><div id="sizeOut" class="note"></div>' : '') +
       kv([['Rozmiar', fb(s.size)], ['System plików', fsName(s)], ['Typ', s.typeName], ['Numer', s.number], ['Flagi', flags],
         ['BitLocker', s.bitlocker === 'On' ? 'włączony' : s.bitlocker === 'Off' ? 'wyłączony' : null], ['Klaster', s.volume && s.volume.cluster ? fb(s.volume.cluster) : null],
         ['Początek (bajt)', s.offset], ['Rozmiar (bajty)', s.size], ['Wyrównanie 4K', s.free ? null : s.offset % 4096 === 0 ? 'tak' : 'NIE'], ['GUID', s.guid]]);
     $('#disk').innerHTML = kv([['Model', d.model], ['Numer seryjny', d.serial], ['Pojemność', fb(d.size)], ['Tablica partycji', d.style], ['Złącze', d.bus], ['Stan wg Windows', d.health === 'Healthy' ? 'dobry' : d.health],
       ['Sektor logiczny / fizyczny', d.sector ? `${d.sector} / ${d.physicalSector} B` : null], ['Dysk systemowy', d.system || d.boot ? 'tak' : 'nie']]);
+  }
+
+  // ───────── operacje ─────────
+  function renderQueue() {
+    $('#queue').hidden = !data.ops.length;
+    $('#qList').innerHTML = data.ops.map((o) => `<li class="${o.destructive ? 'danger' : ''}">${esc(o.text)}</li>`).join('');
+  }
+  const ACTIONS = { resize: 'Zmień rozmiar', format: 'Formatuj', letter: 'Litera dysku', delete: 'Usuń' };
+  function renderActions() {
+    const d = data.disks[disk], s = d.segments[seg];
+    let html = '';
+    if (d.style === 'RAW') html = '<button data-act="init">Zainicjuj dysk</button>';
+    else if (s && s.free) html = '<button data-act="create">Utwórz partycję</button>';
+    else if (s) html = Object.entries(ACTIONS).map(([a, t]) => {
+      const lock = s.locks[a];
+      return `<button data-act="${a}" class="${a === 'delete' ? 'danger' : ''}" ${lock ? `disabled title="${esc(lock)}"` : ''}>${t}</button>`;
+    }).join('');
+    $('#actions').innerHTML = html;
+  }
+  function show() { renderMaps(); renderDetails(); renderActions(); renderQueue(); }
+
+  const fsSelect = () => '<label>System plików: <select id="fFs"><option>NTFS</option><option>exFAT</option><option>FAT32</option></select></label><label>Etykieta: <input type="text" id="fLabel" maxlength="32"></label>';
+  const letters = (first) => `<label>Litera: <select id="fLetter">${first}${'DEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter((l) => !data.used.includes(l)).map((l) => `<option>${l}</option>`).join('')}</select></label>`;
+  const sizeInput = (label, value, max) => `<label>${label} (MB): <input type="number" id="fSize" min="16" max="${max}" value="${value}" step="1"></label><p class="note">Najwięcej: ${max} MB (${fb(max * MiB)}). 1 GB = 1024 MB.</p>`;
+
+  let act = null;
+  function openOp(a) {
+    const d = data.disks[disk], s = d.segments[seg];
+    let title, body;
+    if (a === 'init') { title = `Zainicjuj dysk ${d.number}`; body = '<label>Tablica partycji: <select id="fStyle"><option>GPT</option><option>MBR</option></select></label>'; }
+    if (a === 'create') {
+      const max = Math.floor((Math.min(s.offset + s.size, d.size - MiB) - Math.ceil(s.offset / MiB) * MiB) / MiB);
+      title = 'Nowa partycja'; body = sizeInput('Rozmiar', max, max) + fsSelect() + letters('<option value="">bez litery</option>');
+    }
+    if (a === 'resize') {
+      const next = d.segments[seg + 1];
+      const max = Math.floor((next && next.free ? Math.min(next.offset + next.size, d.size - MiB) - s.offset : s.size) / MiB);
+      title = `Zmień rozmiar: ${name(s)}`;
+      body = sizeInput('Nowy rozmiar', Math.floor(s.size / MiB), max) + '<p class="note">Powiększyć można tylko o wolne miejsce leżące zaraz za partycją.</p><p class="note" id="fMin"></p>';
+      if (!s.pending && s.volume && s.volume.fs === 'NTFS') {
+        window.paker.supportedSize({ disk: d.number, partition: s.number }).then((r) => { const el = $('#fMin'); if (el) el.textContent = `Windows pozwala zmniejszyć najwyżej do ${Math.ceil(r.min / MiB)} MB.`; }).catch(() => {});
+      }
+    }
+    if (a === 'format') { title = `Formatuj: ${name(s)}`; body = fsSelect() + '<div class="hint">Wszystkie pliki na tej partycji zostaną skasowane.</div>'; }
+    if (a === 'letter') { title = `Litera: ${name(s)}`; body = letters(s.letter ? '<option value="">usuń literę</option>' : '') + '<p class="note">Programy zainstalowane na tej partycji mogą przestać działać po zmianie litery.</p>'; }
+    if (a === 'delete') { title = `Usunąć ${name(s)} (${fb(s.size)})?`; body = '<div class="hint">Wszystkie pliki na tej partycji zostaną skasowane.</div>'; }
+    act = a;
+    $('#opTitle').textContent = title; $('#opBody').innerHTML = body; $('#opErr').textContent = '';
+    $('#opd').showModal();
+  }
+  async function addOp() {
+    const d = data.disks[disk], s = d.segments[seg], val = (id) => ($(id) ? $(id).value : undefined);
+    const op = { type: act, disk: d.number, offset: s && s.offset, fs: val('#fFs'), label: val('#fLabel'), letter: val('#fLetter'), style: val('#fStyle') };
+    if (act === 'create') { op.offset = Math.ceil(s.offset / MiB) * MiB; op.size = Math.round(Number(val('#fSize'))) * MiB; }
+    if (act === 'resize') op.newSize = Math.round(Number(val('#fSize'))) * MiB;
+    try {
+      data = await window.paker.queueAdd(op);
+      seg = Math.min(seg, data.disks[disk].segments.length - 1);
+      $('#opd').close(); show();
+    } catch (e) { $('#opErr').textContent = clean(e); }
+  }
+  async function queueCall(fn) { data = await fn(); seg = Math.min(seg, data.disks[disk].segments.length - 1); show(); }
+  function openRun() {
+    $('#runList').innerHTML = $('#qList').innerHTML;
+    $('#runWarn').hidden = !data.ops.some((o) => o.destructive);
+    $('#runConfirm').value = ''; $('#runState').textContent = '';
+    $('#runOk').disabled = $('#runCancel').disabled = false;
+    $('#run').showModal();
+  }
+  async function runQueue() {
+    $('#runOk').disabled = $('#runCancel').disabled = true;
+    $('#runState').textContent = 'Sprawdzam dyski…';
+    try {
+      data = await window.paker.queueRun($('#runConfirm').value.trim().toUpperCase());
+      seg = 0; $('#run').close(); show();
+      $('#status').hidden = false;
+      $('#status').textContent = data.error ? `Przerwano. Wykonane: ${data.done.length}. Błąd – ${data.error}` : `Gotowe. Wykonane operacje: ${data.done.length}.`;
+    } catch (e) {
+      $('#runState').textContent = clean(e);
+      $('#runOk').disabled = $('#runCancel').disabled = false;
+    }
   }
 
   async function load() {
@@ -59,7 +142,7 @@
       const boot = data.disks[disk].segments.findIndex((s) => s.boot);
       seg = Math.max(0, boot);
       $('#status').hidden = true;
-      renderMaps(); renderDetails();
+      show();
     } catch (e) {
       data = null; $('#maps').innerHTML = ''; $('#details').hidden = true;
       $('#status').textContent = 'Nie udało się odczytać dysków: ' + String(e.message || e).replace(/^Error invoking remote method '[^']+': Error: /, '');
@@ -69,7 +152,9 @@
 
   document.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-d][data-s]');
-    if (t) { disk = Number(t.dataset.d); seg = Number(t.dataset.s); renderMaps(); renderDetails(); return; }
+    if (t) { disk = Number(t.dataset.d); seg = Number(t.dataset.s); show(); return; }
+    const a = e.target.closest('[data-act]');
+    if (a) { openOp(a.dataset.act); return; }
     if (e.target.id === 'btnSize') {
       const d = data.disks[disk], s = d.segments[seg], out = $('#sizeOut'), btn = e.target;
       btn.disabled = true; out.textContent = 'Windows analizuje wolumin, to może potrwać…';
@@ -81,6 +166,15 @@
     }
   });
   $('#btnRefresh').onclick = load;
+  $('#opOk').onclick = addOp;
+  $('#opCancel').onclick = () => $('#opd').close();
+  $('#qUndo').onclick = () => queueCall(window.paker.queueUndo);
+  $('#qClear').onclick = () => queueCall(window.paker.queueClear);
+  $('#qApply').onclick = openRun;
+  $('#runCancel').onclick = () => $('#run').close();
+  $('#runOk').onclick = runQueue;
+  $('#run').addEventListener('cancel', (e) => { if ($('#runCancel').disabled) e.preventDefault(); });
+  window.paker.onProgress((p) => { $('#runState').textContent = `Operacja ${p.index + 1} z ${p.total}: ${p.text}…`; });
   $('#btnReport').onclick = () => window.paker.saveReport();
   $('#btnSite').onclick = () => window.paker.openSite();
   $('#btnFeedback').onclick = async () => { $('#fbImg').src = await window.paker.feedbackShot(); $('#fbSend').disabled = !$('#fbText').value.trim(); $('#fb').showModal(); };

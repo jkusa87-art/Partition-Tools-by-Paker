@@ -1,5 +1,5 @@
 'use strict';
-// Odczyt dysków przez moduł Storage w PowerShellu. Tylko polecenia Get-* – wersja 0.1 niczego nie zapisuje.
+// Odczyt dysków przez moduł Storage w PowerShellu. Tu tylko polecenia Get-*; zapisy są w ops.js.
 const { execFile } = require('child_process');
 const { buildSegments, extendHint, diskNotes } = require('./layout');
 
@@ -33,7 +33,8 @@ foreach ($d in ($list | Sort-Object Number)) {
     sector = $d.LogicalSectorSize; physicalSector = $d.PhysicalSectorSize; partitions = @($parts)
   }
 }
-[ordered]@{ os = (Get-CimInstance Win32_OperatingSystem).Caption; disks = @($disks); errors = @($errors) } | ConvertTo-Json -Depth 6 -Compress
+$letters = @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Name.Length -eq 1 } | ForEach-Object { $_.Name })
+[ordered]@{ os = (Get-CimInstance Win32_OperatingSystem).Caption; disks = @($disks); errors = @($errors); letters = $letters } | ConvertTo-Json -Depth 6 -Compress
 `;
 
 function powershell(script, timeout = 60000) {
@@ -55,10 +56,9 @@ function enrich(raw) {
     disk.segments = buildSegments(disk);
     disk.segments.forEach((s, i) => { if (!s.free) s.hint = extendHint(disk.segments, i); });
     disk.notes = diskNotes(disk);
-    delete disk.partitions;
     return disk;
   });
-  return { os: raw.os || '', disks, errors: arr(raw.errors) };
+  return { os: raw.os || '', disks, errors: arr(raw.errors), letters: arr(raw.letters) };
 }
 
 async function listDisks() {
@@ -79,4 +79,12 @@ async function supportedSize(disk, partition) {
   return r;
 }
 
-module.exports = { listDisks, supportedSize, enrich, WIN_SCRIPT };
+/** Wykonuje jedną sprawdzoną operację. */
+async function execute(op) {
+  if (process.platform !== 'win32' || process.env.PAKER_DEMO) return;
+  const out = await powershell(require('./ops').script(op), 4 * 3600 * 1000);   // zmniejszanie dużej partycji trwa długo
+  const last = out.split(/\r?\n/).pop();
+  if (last !== 'OK') throw new Error(out.replace(/^[\s\S]*BLAD: /, ''));
+}
+
+module.exports = { listDisks, supportedSize, execute, enrich, WIN_SCRIPT };
