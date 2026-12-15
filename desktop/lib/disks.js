@@ -1,0 +1,82 @@
+'use strict';
+// Odczyt dysków przez moduł Storage w PowerShellu. Tylko polecenia Get-* – wersja 0.1 niczego nie zapisuje.
+const { execFile } = require('child_process');
+const { buildSegments, extendHint, diskNotes } = require('./layout');
+
+const WIN_SCRIPT = String.raw`
+$ErrorActionPreference = 'SilentlyContinue'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$vols = @(Get-Volume)
+$bl = @{}; foreach ($b in @(Get-BitLockerVolume)) { $bl[[string]$b.MountPoint] = [string]$b.ProtectionStatus }
+$disks = @(); $errors = @()
+$list = @(Get-Disk -ErrorVariable ge)
+if ($ge) { $errors += [string]$ge[0] }
+foreach ($d in ($list | Sort-Object Number)) {
+  $parts = @()
+  foreach ($p in @(Get-Partition -DiskNumber $d.Number)) {
+    $v = $null
+    foreach ($path in @($p.AccessPaths)) { if ($path) { $v = $vols | Where-Object { $_.Path -eq $path } | Select-Object -First 1; if ($v) { break } } }
+    $letter = if ($p.DriveLetter -and [int][char]$p.DriveLetter -ne 0) { [string]$p.DriveLetter } else { $null }
+    $parts += [ordered]@{
+      number = $p.PartitionNumber; offset = $p.Offset; size = $p.Size; letter = $letter; type = [string]$p.Type
+      gptType = [string]$p.GptType; mbrType = $p.MbrType; guid = [string]$p.Guid
+      boot = [bool]$p.IsBoot; system = [bool]$p.IsSystem; active = [bool]$p.IsActive; hidden = [bool]$p.IsHidden
+      bitlocker = if ($letter) { $bl["$($letter):"] } else { $null }
+      volume = if ($v) { [ordered]@{ label = $v.FileSystemLabel; fs = [string]$v.FileSystem; size = $v.Size; free = $v.SizeRemaining; cluster = $v.AllocationUnitSize; health = [string]$v.HealthStatus } } else { $null }
+    }
+  }
+  $disks += [ordered]@{
+    number = $d.Number; model = [string]$d.FriendlyName; serial = ([string]$d.SerialNumber).Trim(); size = $d.Size
+    style = [string]$d.PartitionStyle; bus = [string]$d.BusType; health = [string]$d.HealthStatus
+    boot = [bool]$d.IsBoot; system = [bool]$d.IsSystem; readOnly = [bool]$d.IsReadOnly; offline = [bool]$d.IsOffline
+    sector = $d.LogicalSectorSize; physicalSector = $d.PhysicalSectorSize; partitions = @($parts)
+  }
+}
+[ordered]@{ os = (Get-CimInstance Win32_OperatingSystem).Caption; disks = @($disks); errors = @($errors) } | ConvertTo-Json -Depth 6 -Compress
+`;
+
+function powershell(script, timeout = 60000) {
+  const args = ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
+  return new Promise((resolve, reject) => {
+    execFile('powershell.exe', args, { windowsHide: true, timeout, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }, (err, stdout) => {
+      const out = String(stdout || '').trim();
+      if (out) resolve(out);
+      else reject(new Error(err && err.killed ? 'Windows zbyt długo nie odpowiadał.' : 'PowerShell nie zwrócił danych.'));
+    });
+  });
+}
+
+const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+
+function enrich(raw) {
+  const disks = arr(raw.disks).map((d) => {
+    const disk = { ...d, partitions: arr(d.partitions) };
+    disk.segments = buildSegments(disk);
+    disk.segments.forEach((s, i) => { if (!s.free) s.hint = extendHint(disk.segments, i); });
+    disk.notes = diskNotes(disk);
+    delete disk.partitions;
+    return disk;
+  });
+  return { os: raw.os || '', disks, errors: arr(raw.errors) };
+}
+
+async function listDisks() {
+  if (process.platform !== 'win32' || process.env.PAKER_DEMO) return { ...enrich(require('./demo')), demo: true };
+  const r = enrich(JSON.parse(await powershell(WIN_SCRIPT)));
+  if (!r.disks.length) throw new Error(r.errors[0] || 'Windows nie zwrócił żadnego dysku. Uruchom program jako administrator.');
+  return r;
+}
+
+/** Zakres rozmiarów, na jaki Windows pozwala zmienić partycję (samo zapytanie, bez zmian). */
+async function supportedSize(disk, partition) {
+  const d = Number.parseInt(disk, 10), p = Number.parseInt(partition, 10);
+  if (!(d >= 0) || !(p >= 1)) throw new Error('Nieprawidłowy numer partycji.');
+  if (process.platform !== 'win32' || process.env.PAKER_DEMO) return { min: 161 * 1024 ** 3, max: 240.4 * 1024 ** 3 };
+  const out = await powershell(`$ProgressPreference='SilentlyContinue'; try { $r = Get-PartitionSupportedSize -DiskNumber ${d} -PartitionNumber ${p} -ErrorAction Stop; @{min=$r.SizeMin;max=$r.SizeMax} | ConvertTo-Json -Compress } catch { @{error=[string]$_} | ConvertTo-Json -Compress }`, 180000);
+  const r = JSON.parse(out);
+  if (r.error) throw new Error(r.error);
+  return r;
+}
+
+module.exports = { listDisks, supportedSize, enrich, WIN_SCRIPT };

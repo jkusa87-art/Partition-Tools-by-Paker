@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+  <title>Partition Tools by Paker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img class="logo" src="frames/f0.png" alt="">
+      <div><h1>Partition Tools <span>by Paker</span></h1><p class="tag">Twoje dyski jak na dłoni</p></div>
+    </div>
+    <div class="actions">
+      <button id="btnRefresh">Odśwież</button>
+      <button id="btnReport">Zapisz raport</button>
+      <button id="btnFeedback">Prześlij uwagi</button>
+      <button id="btnSite">Strona programu</button>
+    </div>
+  </header>
+  <div class="banner">Wersja 0.1 tylko odczytuje dyski – niczego na nich nie zmienia.<span id="demo" hidden> Tryb demo: dane przykładowe.</span></div>
+  <main>
+    <div id="status" class="empty">Odczytuję dyski…</div>
+    <div id="maps"></div>
+    <div id="details" hidden>
+      <section class="panel"><h3 id="diskTitle"></h3><div id="notes"></div><table id="table"></table></section>
+      <section class="cols">
+        <div class="panel"><h3 id="partTitle"></h3><div id="part"></div></div>
+        <div class="panel"><h3>Dysk</h3><div id="disk"></div></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="fb">
+    <h3>Prześlij uwagi</h3>
+    <label>Rodzaj: <select id="fbKind"><option>Błąd</option><option>Uwaga</option><option>Pomysł</option></select></label>
+    <textarea id="fbText" rows="6" placeholder="Opisz, co się stało lub co warto poprawić"></textarea>
+    <label><input type="checkbox" id="fbShot" checked> Dołącz zrzut okna (trafi do schowka, wklej go Ctrl+V)</label>
+    <p class="note">Na zrzucie mogą być widoczne numery seryjne dysków.</p>
+    <img id="fbImg" alt="">
+    <label><input type="checkbox" id="fbInfo" checked> Dołącz wersję programu i systemu</label>
+    <div class="row"><button id="fbCancel">Anuluj</button><button id="fbSend" class="dark">Wyślij przez Gmail</button></div>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
