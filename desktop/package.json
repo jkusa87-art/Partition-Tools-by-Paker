@@ -1,0 +1,37 @@
+{
+  "name": "partition-tools-by-paker",
+  "productName": "Partition Tools by Paker",
+  "version": "0.1.0",
+  "description": "Partition Tools by Paker – Twoje dyski jak na dłoni",
+  "author": "jkusa87-art",
+  "license": "GPL-3.0",
+  "main": "main.js",
+  "homepage": "https://jkusa87-art.github.io/",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/test.js",
+    "dist:win": "electron-builder --win dir --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8",
+    "resedit": "^2.0.3"
+  },
+  "build": {
+    "appId": "io.github.jkusa87art.partitiontools",
+    "productName": "Partition Tools by Paker",
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "renderer/**",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "afterPack": "build/win-resources.js"
+  }
+}
