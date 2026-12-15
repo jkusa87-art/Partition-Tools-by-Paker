@@ -19,10 +19,15 @@
       <button id="btnSite">Strona programu</button>
     </div>
   </header>
-  <div class="banner">Wersja 0.1 tylko odczytuje dyski – niczego na nich nie zmienia.<span id="demo" hidden> Tryb demo: dane przykładowe.</span></div>
+  <div class="banner">Zmiany trafiają najpierw do kolejki. Na dysku nic się nie dzieje, dopóki nie klikniesz „Zastosuj”.<span id="demo" hidden> Tryb demo: dane przykładowe.</span></div>
   <main>
     <div id="status" class="empty">Odczytuję dyski…</div>
     <div id="maps"></div>
+    <section class="panel" id="queue" hidden>
+      <h3>Oczekujące operacje</h3><ol id="qList"></ol>
+      <div class="row"><button id="qUndo">Cofnij ostatnią</button><button id="qClear">Wyczyść</button><button id="qApply" class="dark">Zastosuj</button></div>
+    </section>
+    <div id="actions" class="toolbar"></div>
     <div id="details" hidden>
       <section class="panel"><h3 id="diskTitle"></h3><div id="notes"></div><table id="table"></table></section>
       <section class="cols">
@@ -31,6 +36,17 @@
       </section>
     </div>
   </main>
+  <dialog id="opd">
+    <h3 id="opTitle"></h3><div id="opBody"></div><div id="opErr" class="err"></div>
+    <div class="row"><button id="opCancel">Anuluj</button><button id="opOk" class="dark">Dodaj do kolejki</button></div>
+  </dialog>
+  <dialog id="run">
+    <h3>Zastosować zmiany?</h3><ol id="runList"></ol>
+    <div id="runWarn" class="hint">Usuwanie, formatowanie i inicjowanie <b>kasują dane bez możliwości cofnięcia</b>. Wpisz TAK: <input id="runConfirm" size="6" autocomplete="off"></div>
+    <p class="note">Nie wyłączaj komputera ani nie odłączaj dysku w trakcie pracy. Ważne dane miej w kopii.</p>
+    <div id="runState" class="note"></div>
+    <div class="row"><button id="runCancel">Anuluj</button><button id="runOk" class="dark">Zastosuj</button></div>
+  </dialog>
   <dialog id="fb">
     <h3>Prześlij uwagi</h3>
     <label>Rodzaj: <select id="fbKind"><option>Błąd</option><option>Uwaga</option><option>Pomysł</option></select></label>

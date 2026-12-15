@@ -1,9 +1,9 @@
-Pierwsza wersja: podgląd dysków i partycji. **Niczego na dyskach nie zmienia.**
+- tworzenie, usuwanie i formatowanie partycji (NTFS, exFAT, FAT32),
+- litery dysków,
+- powiększanie i zmniejszanie partycji NTFS,
+- zainicjowanie pustego dysku (GPT/MBR),
+- kolejka operacji z podglądem: nic się nie dzieje przed „Zastosuj”.
 
-- mapa dysków z nieprzydzielonym miejscem,
-- system plików, zajętość, typ, flagi, BitLocker, wyrównanie,
-- podpowiedź, co blokuje powiększenie partycji,
-- sprawdzenie, ile da się zmniejszyć partycję NTFS,
-- raport tekstowy.
+**Te operacje zmieniają dyski. Przed użyciem miej kopię ważnych danych.** Przesuwania partycji i konwersji MBR/GPT jeszcze nie ma.
 
 Instalator nie jest podpisany: jeśli SmartScreen go zatrzyma, wybierz „Więcej informacji” → „Uruchom mimo to”.
