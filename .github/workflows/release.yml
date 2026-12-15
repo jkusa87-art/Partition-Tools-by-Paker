@@ -1,7 +1,7 @@
 name: Release
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,6 +18,7 @@ jobs:
           npm ci
           npm test
           node ../tools/smoke-disks.js
+          node ../tools/vhd-test.js
           npm run dist:win
       - name: Instalator (NSIS)
         shell: pwsh
@@ -32,6 +33,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows-installer, path: PartitionTools-Windows.exe }
       - name: Wydanie (tylko dla nowej wersji)
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
