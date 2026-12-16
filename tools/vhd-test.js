@@ -90,7 +90,7 @@ const diskpart = (lines) => {
     { type: 'create', offset: M, size: 400 * M, fs: 'NTFS', label: 'K1', letter: 'K' },
     { type: 'create', offset: 401 * M, size: 300 * M, fs: 'FAT32', label: 'K2', letter: 'L' }
   ]);
-  diskpart([`select vdisk file="${files[2]}"`, 'create partition extended', 'create partition logical size=500', 'format fs=ntfs label=LOG quick', 'assign letter=N']);
+  diskpart([`select disk ${testDisk(SIZES[2]).number}`, 'create partition extended', 'create partition logical size=500', 'format fs=ntfs label=LOG quick', 'assign letter=N']);
   state = await q.load();
   const payload = Buffer.alloc(30 * M, 0x3c);
   const letters = ['K', 'L', 'N'];
