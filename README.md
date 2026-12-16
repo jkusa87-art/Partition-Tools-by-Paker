@@ -2,17 +2,19 @@
 
 Darmowy program (GPL v3) do partycji w Windows 10/11, bez konta.
 
-## Co potrafi (0.2)
+## Co potrafi (0.3)
 - mapa dysków i partycji, szczegóły, raport tekstowy,
 - tworzenie, usuwanie i formatowanie partycji (NTFS, exFAT, FAT32), litery dysków,
 - powiększanie i zmniejszanie partycji NTFS (powiększanie o wolne miejsce zaraz za partycją),
-- zainicjowanie pustego dysku (GPT/MBR).
+- zainicjowanie pustego dysku (GPT/MBR),
+- konwersja MBR ↔ GPT dysku z danymi bez kasowania plików (z kopią starej tablicy i przywracaniem),
+- konwersja dysku z Windows z MBR na GPT (przez MBR2GPT; potem trzeba przełączyć BIOS na UEFI).
 
 Zmiany trafiają do kolejki z podglądem i są wykonywane dopiero po „Zastosuj”. Partycji systemowych, EFI, MSR i odzyskiwania program nie usuwa ani nie formatuje.
 Przed zmianami na partycjach miej kopię ważnych danych.
 
 ## Plan
-0.3: konwersja MBR/GPT · 0.4: przesuwanie partycji.
+0.4: przesuwanie partycji.
 
 ## Rozwój
 ```
