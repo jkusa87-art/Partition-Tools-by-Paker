@@ -1,6 +1,6 @@
 # Partition Tools by Paker – Twoje dyski jak na dłoni
 
-Darmowy program (GPL v3) do partycji w Windows 10/11, bez reklam, konta i telemetrii.
+Darmowy program (GPL v3) do partycji w Windows 10/11, bez konta.
 
 ## Co potrafi (0.2)
 - mapa dysków i partycji, szczegóły, raport tekstowy,
