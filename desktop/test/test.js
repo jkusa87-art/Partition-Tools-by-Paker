@@ -60,5 +60,37 @@ for (const x of [grown.op, del.op, made.op]) assert.ok(ops.script(x).includes('i
   const raw = { disks: [{ number: 3, size: 3e9, serial: '', style: 'RAW', partitions: [] }] };
   const init = ops.apply(raw, { type: 'init', disk: 3, style: 'GPT' });
   assert.throws(() => ops.apply(init.snap, { type: 'create', disk: 3, offset: M, size: 200 * M, fs: 'NTFS' }), /Najpierw zastosuj/);
-  console.log('Testy OK');
+  // ───────── konwersja MBR/GPT ─────────
+{
+  const table = require('../lib/table');
+  const S = 512, total = 2_000_000, mem = new Map();
+  const read = (lba, c) => Buffer.concat(Array.from({ length: c }, (_, i) => mem.get(lba + i) || Buffer.alloc(S)));
+  const put = (writes) => { for (const w of writes) for (let i = 0; i * S < w.data.length; i++) mem.set(w.lba + i, Buffer.from(w.data.subarray(i * S, (i + 1) * S))); };
+  const src = [{ start: 2048, sectors: 4096, type: 0x07 }, { start: 8192, sectors: 4096, type: 0x0c }];
+  put(table.build('MBR', src, S, total));
+  const gpt = table.plan(table.parse(read, S, total), 'GPT', S, total);
+  put(table.build('GPT', gpt, S, total));
+  assert.strictEqual(table.parse(read, S, total).style, 'GPT');
+  put(table.build('MBR', table.plan(table.parse(read, S, total), 'MBR', S, total, (s) => (s === 8192 ? 'FAT32' : 'NTFS')), S, total));
+  const back = table.parse(read, S, total);
+  assert.deepStrictEqual(back.parts.map((p) => [p.start, p.sectors, p.type]), src.map((p) => [p.start, p.sectors, p.type]));
+  assert.throws(() => table.plan({ style: 'MBR', parts: [{ start: 2048, sectors: total - 2048, type: 7 }] }, 'GPT', S, total), /kopię GPT/);
+
+  const ops = require('../lib/ops');
+  const snap = () => ({ letters: [], disks: [
+    { number: 0, size: 1e11, style: 'MBR', boot: true, system: true, sector: 512, partitions: [{ offset: 1048576, size: 5e10, letter: 'C', mbrType: 7, boot: true }] },
+    { number: 1, size: 1e11, style: 'GPT', sector: 512, partitions: [{ offset: 1048576, size: 5e10, letter: 'E', gptType: '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}', volume: { fs: 'NTFS', size: 5e10, free: 1e10 } }] }
+  ] });
+  assert.strictEqual(ops.apply(snap(), { type: 'convert', disk: 0, style: 'GPT' }).op.mode, 'system');
+  const r = ops.apply(snap(), { type: 'convert', disk: 1, style: 'MBR' });
+  assert.strictEqual(r.op.mode, 'data');
+  assert.ok(ops.DESTRUCTIVE.has('convert'));
+  assert.throws(() => ops.apply(r.snap, { type: 'delete', disk: 1, offset: 1048576 }), /jedyną/);
+  const dirty = ops.apply(snap(), { type: 'letter', disk: 1, offset: 1048576, letter: 'F' }).snap;
+  assert.throws(() => ops.apply(dirty, { type: 'convert', disk: 1, style: 'MBR' }), /jedyną/);
+  const locked = snap(); locked.disks[1].partitions[0].bitlocker = 'On';
+  assert.throws(() => ops.apply(locked, { type: 'convert', disk: 1, style: 'MBR' }), /BitLocker/);
+}
+
+console.log('Testy OK');
 })().catch((e) => { console.error(e); process.exit(1); });
