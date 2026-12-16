@@ -5,9 +5,12 @@ const path = require('path');
 const disks = require('./lib/disks');
 const { textReport } = require('./lib/layout');
 const { createQueue } = require('./lib/queue');
+const convert = require('./lib/convert');
 
 const queue = createQueue({ read: disks.listDisks, execute: disks.execute });
 
+// kopie tablic partycji sprzed konwersji
+const backups = () => path.join(app.getPath('documents'), 'Partition Tools - kopie');
 const SITE = 'https://jkusa87-art.github.io/';
 const MAIL = 'j.kusa87@gmail.com';
 let win = null, last = null, shot = null;
@@ -36,6 +39,23 @@ ipcMain.handle('queue:undo', () => keep(queue.undo()));
 ipcMain.handle('queue:clear', () => keep(queue.clear()));
 ipcMain.handle('queue:run', async (_e, confirm) => keep(await queue.run(confirm, (p) => { if (win) win.webContents.send('queue:progress', p); })));
 ipcMain.handle('part:size', (_e, { disk, partition }) => disks.supportedSize(disk, partition));
+ipcMain.handle('convert:check', (_e, op) => queue.check(op, disks.checkConvert));
+ipcMain.handle('table:restore', async () => {
+  if (queue.busy) throw new Error('Trwa wykonywanie operacji.');
+  convert.setBackupDir(backups());
+  const pick = await dialog.showOpenDialog(win, { title: 'Kopia tablicy partycji', defaultPath: backups(), properties: ['openFile'], filters: [{ name: 'Kopia tablicy partycji', extensions: ['ptbak'] }] });
+  if (pick.canceled || !pick.filePaths[0]) return null;
+  if ((await fs.promises.stat(pick.filePaths[0])).size > 4 * 1024 * 1024) throw new Error('To nie jest kopia tablicy partycji.');
+  const text = await fs.promises.readFile(pick.filePaths[0], 'utf8');
+  const b = convert.readBackup(text);
+  const ask = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Anuluj', 'Przywróć'], defaultId: 0, cancelId: 0,
+    message: `Przywrócić tablicę ${b.style} na dysku ${b.model || ''}?`,
+    detail: 'Rób to tylko, jeśli po konwersji niczego więcej na tym dysku nie zmieniałeś. Partycje utworzone później znikną.'
+  });
+  if (ask.response !== 1) return null;
+  return disks.restoreBackup(text);
+});
 ipcMain.handle('report:save', async () => {
   if (!last) return null;
   const name = `Partycje-${new Date().toISOString().slice(0, 10)}.txt`;
@@ -60,6 +80,6 @@ ipcMain.handle('feedback:send', async (_e, { kind, text, withShot, withInfo }) =
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(() => { convert.setBackupDir(backups()); createWindow(); });
   app.on('window-all-closed', () => app.quit());
 }
