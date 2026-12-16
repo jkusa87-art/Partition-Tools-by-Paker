@@ -15,6 +15,7 @@
     <div class="actions">
       <button id="btnRefresh">Odśwież</button>
       <button id="btnReport">Zapisz raport</button>
+      <button id="btnRestore">Przywróć tablicę…</button>
       <button id="btnFeedback">Prześlij uwagi</button>
       <button id="btnSite">Strona programu</button>
     </div>
@@ -42,7 +43,7 @@
   </dialog>
   <dialog id="run">
     <h3>Zastosować zmiany?</h3><ol id="runList"></ol>
-    <div id="runWarn" class="hint">Usuwanie, formatowanie i inicjowanie <b>kasują dane bez możliwości cofnięcia</b>. Wpisz TAK: <input id="runConfirm" size="6" autocomplete="off"></div>
+    <div id="runWarn" class="hint"><b id="runWhat"></b> Wpisz TAK: <input id="runConfirm" size="6" autocomplete="off"></div>
     <p class="note">Nie wyłączaj komputera ani nie odłączaj dysku w trakcie pracy. Ważne dane miej w kopii.</p>
     <div id="runState" class="note"></div>
     <div class="row"><button id="runCancel">Anuluj</button><button id="runOk" class="dark">Zastosuj</button></div>

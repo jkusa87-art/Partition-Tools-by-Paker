@@ -25,6 +25,8 @@ function createQueue({ read, execute }) {
   return {
     get busy() { return busy; },
     async load() { guard(); base = await read(); current = base; list = []; return state(); },
+    /** Próbne dodanie + sprawdzenie na dysku (dla konwersji), bez zmiany kolejki. */
+    async check(raw, test) { guard(); const r = ops.apply(current, raw); await test(r.op); return true; },
     add(raw) { guard(); const r = ops.apply(current, raw); current = r.snap; list.push({ raw, op: r.op, text: r.text }); return state(); },
     undo() {
       guard(); list.pop(); current = base;

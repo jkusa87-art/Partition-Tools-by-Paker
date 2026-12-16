@@ -7,7 +7,7 @@ const MiB = 1024 * 1024, GiB = 1024 * MiB;
 const BASIC_GPT = '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}';
 const FS = { NTFS: { label: 32, min: 16 * MiB }, exFAT: { label: 11, min: 16 * MiB }, FAT32: { label: 11, min: 100 * MiB, max: 32 * GiB } };
 const PROTECTED_KINDS = new Set(['efi', 'msr', 'recovery', 'ldm', 'spaces']);
-const DESTRUCTIVE = new Set(['delete', 'format', 'init']);
+const DESTRUCTIVE = new Set(['delete', 'format', 'init', 'convert']);
 
 const fail = (m) => { throw new Error(m); };
 const int = (x) => (Number.isSafeInteger(x) && x >= 0 ? x : fail('Nieprawidłowa liczba.'));
@@ -58,6 +58,10 @@ function apply(source, raw) {
   if (disk.partitions.some((p) => /5808c8aa|af9b60a0/i.test(p.gptType || '') || p.mbrType === 66)) fail('Dyski dynamiczne nie są obsługiwane.');
   const base = { type: raw.type, disk: disk.number, diskSize: disk.size, serial: disk.serial || '' };
   const where = `dysk ${disk.number}`;
+
+  if (snap.converting) fail('Konwersja musi być jedyną operacją w kolejce.');
+  if (raw.type === 'convert') return convert(snap, disk, raw, base);
+  snap.dirty = true;
 
   if (disk.initPending) fail('Najpierw zastosuj zainicjowanie tego dysku, potem twórz partycje.');
 
@@ -122,6 +126,21 @@ function apply(source, raw) {
     return { snap, op: { ...op, newSize }, text: `${newSize > seg.size ? 'Powiększ' : 'Zmniejsz'} ${who}: ${fmtBytes(seg.size)} → ${fmtBytes(newSize)}` };
   }
   return fail('Nieznana operacja.');
+}
+
+function convert(snap, disk, raw, base) {
+  if (snap.dirty) fail('Konwersja musi być jedyną operacją w kolejce. Najpierw zastosuj lub wyczyść pozostałe.');
+  const style = ['GPT', 'MBR'].includes(raw.style) ? raw.style : fail('Wybierz GPT albo MBR.');
+  if (disk.style === 'RAW') fail('Ten dysk nie ma tablicy partycji – zainicjuj go.');
+  if (disk.style === style) fail(`Dysk ma już tablicę ${style}.`);
+  const mode = disk.system || disk.boot || disk.partitions.some((p) => p.boot || p.system || p.letter === 'C') ? 'system' : 'data';
+  if (mode === 'system' && style !== 'GPT') fail('Dysku, z którego działa Windows, nie można przerobić na MBR.');
+  if (disk.partitions.some((p) => p.bitlocker === 'On')) fail('Na dysku działa BitLocker. Zawieś go (Panel sterowania → BitLocker → Zawieś ochronę) i spróbuj ponownie.');
+  const partitions = view(disk).filter((s) => !s.free).map((s) => ({ offset: s.offset, size: s.size, letter: s.letter || null, fs: (s.volume && s.volume.fs) || '', msr: s.kind === 'msr' }));
+  const from = disk.style;
+  disk.style = style; snap.converting = true;
+  const op = { ...base, style, mode, sector: disk.sector || 512, model: disk.model || '', partitions };
+  return { snap, op, text: `Konwertuj dysk ${disk.number} z ${from} na ${style}${mode === 'system' ? ' (dysk z Windows, MBR2GPT)' : ' bez kasowania danych'}` };
 }
 
 /** Skrypt dla jednej sprawdzonej operacji. Wszystkie wartości przeszły przez apply(). */

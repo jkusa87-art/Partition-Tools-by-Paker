@@ -66,6 +66,8 @@
       const lock = s.locks[a];
       return `<button data-act="${a}" class="${a === 'delete' ? 'danger' : ''}" ${lock ? `disabled title="${esc(lock)}"` : ''}>${t}</button>`;
     }).join('');
+    const to = d.style === 'MBR' ? 'GPT' : 'MBR';
+    if (d.style !== 'RAW' && !((d.boot || d.system) && to === 'MBR')) html += `<button data-act="convert">Konwertuj dysk na ${to}</button>`;
     $('#actions').innerHTML = html;
   }
   function show() { renderMaps(); renderDetails(); renderActions(); renderQueue(); }
@@ -95,13 +97,30 @@
     if (a === 'format') { title = `Formatuj: ${name(s)}`; body = fsSelect() + '<div class="hint">Wszystkie pliki na tej partycji zostaną skasowane.</div>'; }
     if (a === 'letter') { title = `Litera: ${name(s)}`; body = letters(s.letter ? '<option value="">usuń literę</option>' : '') + '<p class="note">Programy zainstalowane na tej partycji mogą przestać działać po zmianie litery.</p>'; }
     if (a === 'delete') { title = `Usunąć ${name(s)} (${fb(s.size)})?`; body = '<div class="hint">Wszystkie pliki na tej partycji zostaną skasowane.</div>'; }
+    if (a === 'convert') {
+      const to = d.style === 'MBR' ? 'GPT' : 'MBR';
+      title = `Konwertuj dysk ${d.number}: ${d.style} → ${to}`;
+      body = d.boot || d.system
+        ? '<div class="hint">Po konwersji <b>trzeba w BIOS-ie przełączyć komputer na UEFI</b> (wyłączyć CSM/Legacy), inaczej Windows się nie uruchomi. Tej zmiany nie da się cofnąć.</div><p class="note">Użyję narzędzia MBR2GPT z Windows.</p>'
+        : '<div class="hint">Partycje i pliki zostają na miejscu, zmienia się tylko tablica partycji. Zrób najpierw kopię ważnych danych.</div><p class="note">Kopia starej tablicy trafi do folderu Dokumenty → „Partition Tools - kopie”. Dysk startowy innego systemu po konwersji może się nie uruchomić.</p>';
+      body += '<p class="note" id="fCheck">Sprawdzam, czy dysk się nadaje…</p>';
+    }
     act = a;
     $('#opTitle').textContent = title; $('#opBody').innerHTML = body; $('#opErr').textContent = '';
+    $('#opOk').disabled = a === 'convert';
     $('#opd').showModal();
+    if (a === 'convert') {
+      const ticket = ++checking;
+      window.paker.checkConvert({ type: 'convert', disk: d.number, style: d.style === 'MBR' ? 'GPT' : 'MBR' })
+        .then(() => { if (ticket === checking && act === 'convert') { $('#fCheck').textContent = 'Dysk się nadaje.'; $('#opOk').disabled = false; } })
+        .catch((e) => { if (ticket === checking && act === 'convert') { $('#fCheck').textContent = ''; $('#opErr').textContent = clean(e); } });
+    }
   }
+  let checking = 0;
   async function addOp() {
     const d = data.disks[disk], s = d.segments[seg], val = (id) => ($(id) ? $(id).value : undefined);
     const op = { type: act, disk: d.number, offset: s && s.offset, fs: val('#fFs'), label: val('#fLabel'), letter: val('#fLetter'), style: val('#fStyle') };
+    if (act === 'convert') op.style = d.style === 'MBR' ? 'GPT' : 'MBR';
     if (act === 'create') { op.offset = Math.ceil(s.offset / MiB) * MiB; op.size = Math.round(Number(val('#fSize'))) * MiB; }
     if (act === 'resize') op.newSize = Math.round(Number(val('#fSize'))) * MiB;
     try {
@@ -114,6 +133,7 @@
   function openRun() {
     $('#runList').innerHTML = $('#qList').innerHTML;
     $('#runWarn').hidden = !data.ops.some((o) => o.destructive);
+    $('#runWhat').textContent = data.ops.some((o) => o.text.startsWith('Konwertuj')) ? 'Konwersja zmienia tablicę partycji – przerwanie w trakcie może odciąć dostęp do danych.' : 'Usuwanie, formatowanie i inicjowanie kasują dane bez możliwości cofnięcia.';
     $('#runConfirm').value = ''; $('#runState').textContent = '';
     $('#runOk').disabled = $('#runCancel').disabled = false;
     $('#run').showModal();
@@ -176,6 +196,12 @@
   $('#run').addEventListener('cancel', (e) => { if ($('#runCancel').disabled) e.preventDefault(); });
   window.paker.onProgress((p) => { $('#runState').textContent = `Operacja ${p.index + 1} z ${p.total}: ${p.text}…`; });
   $('#btnReport').onclick = () => window.paker.saveReport();
+  $('#btnRestore').onclick = async () => {
+    try {
+      const n = await window.paker.restoreTable();
+      if (n != null) { await load(); $('#status').hidden = false; $('#status').textContent = `Przywrócono tablicę partycji na dysku ${n}.`; }
+    } catch (e) { $('#status').hidden = false; $('#status').textContent = 'Nie przywrócono: ' + clean(e); }
+  };
   $('#btnSite').onclick = () => window.paker.openSite();
   $('#btnFeedback').onclick = async () => { $('#fbImg').src = await window.paker.feedbackShot(); $('#fbSend').disabled = !$('#fbText').value.trim(); $('#fb').showModal(); };
   $('#fbText').oninput = () => { $('#fbSend').disabled = !$('#fbText').value.trim(); };
