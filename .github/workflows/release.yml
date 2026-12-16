@@ -14,6 +14,7 @@ jobs:
         with: { node-version: 22 }
       - name: Testy i folder aplikacji
         working-directory: desktop
+        shell: bash   # bash -e: błąd dowolnego testu przerywa krok (pwsh patrzył tylko na ostatnie polecenie)
         run: |
           npm ci
           npm test
