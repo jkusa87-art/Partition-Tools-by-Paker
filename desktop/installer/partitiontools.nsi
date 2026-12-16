@@ -109,8 +109,8 @@ FunctionEnd
 
 LangString T_WELCOME ${LANG_POLISH} "Partition Tools by Paker"
 LangString T_WELCOME ${LANG_ENGLISH} "Partition Tools by Paker"
-LangString T_WELCOME_TEXT ${LANG_POLISH} "Darmowy program do partycji z rodziny Paker – bez reklam, bez konta i bez śledzenia.$\r$\n$\r$\nTworzenie, usuwanie, formatowanie, litery i zmiana rozmiaru partycji. Zmiany trafiają najpierw do kolejki.$\r$\n$\r$\nKliknij Dalej, aby kontynuować."
-LangString T_WELCOME_TEXT ${LANG_ENGLISH} "A free partition tool from the Paker family – no ads, no account and no tracking.$\r$\n$\r$\nCreate, delete, format, change letters and resize partitions. Changes are queued first.$\r$\n$\r$\nClick Next to continue."
+LangString T_WELCOME_TEXT ${LANG_POLISH} "Darmowy program do partycji z rodziny Paker – bez konta.$\r$\n$\r$\nTworzenie, usuwanie, formatowanie, litery i zmiana rozmiaru partycji. Zmiany trafiają najpierw do kolejki.$\r$\n$\r$\nKliknij Dalej, aby kontynuować."
+LangString T_WELCOME_TEXT ${LANG_ENGLISH} "A free partition tool from the Paker family – no account needed.$\r$\n$\r$\nCreate, delete, format, change letters and resize partitions. Changes are queued first.$\r$\n$\r$\nClick Next to continue."
 LangString T_FINISH ${LANG_POLISH} "Gotowe"
 LangString T_FINISH ${LANG_ENGLISH} "Done"
 LangString T_FINISH_TEXT ${LANG_POLISH} "Partition Tools by Paker jest zainstalowany.$\r$\n$\r$\nProgram niczego nie wysyła z Twojego komputera. Przy uruchomieniu Windows zapyta o zgodę administratora – bez niej nie da się odczytać partycji."
