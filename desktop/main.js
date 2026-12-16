@@ -20,7 +20,10 @@ function createWindow() {
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://jkusa87-art.github.io/')) shell.openExternal(url); // baner
+    return { action: 'deny' };
+  });
   win.on('close', (e) => {
     if (!queue.busy) return;
     e.preventDefault();
