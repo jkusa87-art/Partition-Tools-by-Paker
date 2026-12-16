@@ -19,7 +19,8 @@ const files = SIZES.map((s) => path.join(os.tmpdir(), `paker-${s}.vhd`));
 const diskpart = (lines) => {
   const f = path.join(os.tmpdir(), 'paker-diskpart.txt');
   fs.writeFileSync(f, lines.join('\r\n'));
-  return execFileSync('diskpart.exe', ['/s', f], { encoding: 'utf8' });
+  try { return execFileSync('diskpart.exe', ['/s', f], { encoding: 'utf8' }); }
+  catch (e) { console.log(lines.join(' | '), '\n', e.stdout); throw e; }
 };
 
 (async () => {
