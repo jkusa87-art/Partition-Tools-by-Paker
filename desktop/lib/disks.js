@@ -82,9 +82,41 @@ async function supportedSize(disk, partition) {
 /** Wykonuje jedną sprawdzoną operację. */
 async function execute(op) {
   if (process.platform !== 'win32' || process.env.PAKER_DEMO) return;
-  const out = await powershell(require('./ops').script(op), 4 * 3600 * 1000);   // zmniejszanie dużej partycji trwa długo
+  if (op.type === 'convert') {
+    const convert = require('./convert');
+    if (op.mode === 'system') await runScript(convert.mbr2gptScript(op, 'convert'));
+    else await convert.convertData(op, runScript);
+    return;
+  }
+  await runScript(require('./ops').script(op));
+}
+
+/** Skrypt, który kończy się „OK” albo „BLAD: powód”. Zmniejszanie dużej partycji trwa długo. */
+async function runScript(script) {
+  const out = await powershell(script, 4 * 3600 * 1000);
   const last = out.split(/\r?\n/).pop();
   if (last !== 'OK') throw new Error(out.replace(/^[\s\S]*BLAD: /, ''));
 }
 
-module.exports = { listDisks, supportedSize, execute, enrich, WIN_SCRIPT };
+/** Czy konwersja przejdzie – tylko odczyt. */
+async function checkConvert(op) {
+  if (process.platform !== 'win32' || process.env.PAKER_DEMO) return;
+  const convert = require('./convert');
+  if (op.mode === 'system') await runScript(convert.mbr2gptScript(op, 'validate'));
+  else convert.inspect(op);
+}
+
+/** Przywrócenie tablicy partycji z pliku kopii na dysk, z którego pochodzi. */
+async function restoreBackup(text) {
+  const convert = require('./convert');
+  const b = convert.readBackup(text);
+  if (process.platform !== 'win32' || process.env.PAKER_DEMO) throw new Error('W trybie demo nie ma czego przywracać.');
+  const found = (await listDisks()).disks.filter((d) => d.size === b.diskSize && d.serial === b.serial && d.sector === b.sector);
+  if (found.length !== 1) throw new Error(found.length ? 'Pasuje więcej niż jeden dysk – odłącz pozostałe.' : 'Nie ma podłączonego dysku, z którego pochodzi ta kopia.');
+  const d = found[0];
+  if (d.boot || d.system) throw new Error('To dysk z Windows – tu kopii nie przywracam.');
+  await convert.restore({ disk: d.number, diskSize: d.size, serial: d.serial, sector: d.sector }, text, runScript);
+  return d.number;
+}
+
+module.exports = { listDisks, supportedSize, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };

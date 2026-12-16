@@ -8,14 +8,19 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const disks = require('../desktop/lib/disks');
 const { createQueue } = require('../desktop/lib/queue');
+const convert = require('../desktop/lib/convert');
+const backups = path.join(os.tmpdir(), 'paker-kopie');
+fs.rmSync(backups, { recursive: true, force: true });
+convert.setBackupDir(backups);
 
 const M = 1024 * 1024;
-const SIZES = [3111, 2222];
+const SIZES = [3111, 2222, 1777, 1333];
 const files = SIZES.map((s) => path.join(os.tmpdir(), `paker-${s}.vhd`));
 const diskpart = (lines) => {
   const f = path.join(os.tmpdir(), 'paker-diskpart.txt');
   fs.writeFileSync(f, lines.join('\r\n'));
-  return execFileSync('diskpart.exe', ['/s', f], { encoding: 'utf8' });
+  try { return execFileSync('diskpart.exe', ['/s', f], { encoding: 'utf8' }); }
+  catch (e) { console.log(lines.join(' | '), '\n', e.stdout); throw e; }
 };
 
 (async () => {
@@ -79,6 +84,50 @@ const diskpart = (lines) => {
   assert.strictEqual(parts(SIZES[1]).length, 2);
   await apply(SIZES[1], [{ type: 'delete', offset: Math.max(s2, M) }]);
   assert.strictEqual(parts(SIZES[1]).length, 1);
+  console.log('konwersja: MBR z partycją logiczną');
+  await apply(SIZES[2], [{ type: 'init', style: 'MBR' }]);
+  await apply(SIZES[2], [
+    { type: 'create', offset: M, size: 400 * M, fs: 'NTFS', label: 'K1', letter: 'K' },
+    { type: 'create', offset: 401 * M, size: 300 * M, fs: 'FAT32', label: 'K2', letter: 'L' }
+  ]);
+  diskpart([`select disk ${testDisk(SIZES[2]).number}`, 'create partition extended', 'create partition logical size=500', 'format fs=ntfs label=LOG quick', 'assign letter=N']);
+  state = await q.load();
+  const payload = Buffer.alloc(30 * M, 0x3c);
+  const letters = ['K', 'L', 'N'];
+  letters.forEach((l) => fs.writeFileSync(`${l}:\\dane.bin`, payload));
+  const intact = () => letters.forEach((l) => assert.ok(fs.readFileSync(`${l}:\\dane.bin`).equals(payload), `plik na ${l}: uszkodzony`));
+  const layout = () => parts(SIZES[2]).map((s) => `${s.letter}:${s.offset}:${s.size}:${s.volume && s.volume.fs}`);
+  const original = layout();
+  assert.strictEqual(original.length, 3);
+
+  await apply(SIZES[2], [{ type: 'convert', style: 'GPT' }]);
+  assert.strictEqual(testDisk(SIZES[2]).style, 'GPT');
+  assert.deepStrictEqual(layout(), original); intact();
+  fs.writeFileSync('K:\\po.txt', 'zapis po konwersji');
+
+  await apply(SIZES[2], [{ type: 'convert', style: 'MBR' }]);
+  assert.strictEqual(testDisk(SIZES[2]).style, 'MBR');
+  assert.deepStrictEqual(layout(), original); intact();
+
+  console.log('konwersja: przywrócenie z kopii');
+  const last = fs.readdirSync(backups).sort().pop();   // stan sprzed GPT -> MBR
+  await disks.restoreBackup(fs.readFileSync(path.join(backups, last), 'utf8'));
+  state = await q.load();
+  assert.strictEqual(testDisk(SIZES[2]).style, 'GPT');
+  assert.deepStrictEqual(layout(), original); intact();
+
+  console.log('konwersja: GPT utworzony przez Windows (z MSR)');
+  await apply(SIZES[3], [{ type: 'init', style: 'GPT' }]);
+  await apply(SIZES[3], [{ type: 'create', offset: Math.ceil(free(SIZES[3]).offset / M) * M, size: 500 * M, fs: 'NTFS', label: 'G1', letter: 'P' }]);
+  fs.writeFileSync('P:\\dane.bin', payload);
+  await apply(SIZES[3], [{ type: 'convert', style: 'MBR' }]);
+  assert.strictEqual(testDisk(SIZES[3]).style, 'MBR');
+  assert.strictEqual(parts(SIZES[3]).length, 1);
+  assert.ok(fs.readFileSync('P:\\dane.bin').equals(payload));
+
+  console.log('MBR2GPT: na dysku bez Windows musi odmówić');
+  const d = testDisk(SIZES[3]);
+  await assert.rejects(disks.checkConvert({ type: 'convert', mode: 'system', disk: d.number, diskSize: d.size, serial: d.serial || '' }), (e) => { console.log('  ', e.message); return /MBR2GPT/.test(e.message); });
   console.log('Operacje na VHD: OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => {
   files.forEach((f) => { try { diskpart([`select vdisk file="${f}"`, 'detach vdisk']); fs.unlinkSync(f); } catch { /* sprzątanie */ } });
