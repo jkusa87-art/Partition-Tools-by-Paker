@@ -50,3 +50,16 @@ dialog img { max-width: 100%; max-height: 110px; border: 1px solid #cfd8dc; }
 ol { margin: 4px 0 8px; padding-left: 22px; line-height: 1.6; } li.danger { color: #c62828; }
 .err { color: #c62828; margin-top: 8px; white-space: pre-wrap; }
 dialog input[type=text], dialog input[type=number], dialog select { font: inherit; padding: 4px 8px; }
+
+/* Motyw ciemny (jasny jest paletą domyślną; przełącznik: paker-theme.js) */
+:root[data-theme="dark"] { --bg: #171c1f; --ink: #e0e6e9; --muted: #90a4ae; --head: #263238; }
+:root[data-theme="dark"] .panel, :root[data-theme="dark"] .map, :root[data-theme="dark"] .toolbar button { background: #222a2e; box-shadow: none; color: var(--ink); }
+:root[data-theme="dark"] .seg:hover { background: #2c363b; }
+:root[data-theme="dark"] .seg.free { background: repeating-linear-gradient(45deg, #222a2e, #222a2e 5px, #2c363b 5px, #2c363b 10px); }
+:root[data-theme="dark"] th, :root[data-theme="dark"] td, :root[data-theme="dark"] .kv { border-bottom-color: #2c363b; }
+:root[data-theme="dark"] .banner { background: #14283c; color: #90caf9; }
+:root[data-theme="dark"] .hint { background: #3a2f12; color: #ffe082; }
+:root[data-theme="dark"] button { color: var(--ink); }
+:root[data-theme="dark"] header button, :root[data-theme="dark"] button.dark { color: #fff; }
+:root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea, :root[data-theme="dark"] dialog { background: #171c1f; color: var(--ink); border: 1px solid #37474f; }
+:root[data-theme="dark"] dialog img { border-color: #37474f; }
