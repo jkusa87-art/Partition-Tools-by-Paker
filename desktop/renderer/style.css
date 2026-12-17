@@ -63,3 +63,6 @@ dialog input[type=text], dialog input[type=number], dialog select { font: inheri
 :root[data-theme="dark"] header button, :root[data-theme="dark"] button.dark { color: #fff; }
 :root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea, :root[data-theme="dark"] dialog { background: #171c1f; color: var(--ink); border: 1px solid #37474f; }
 :root[data-theme="dark"] dialog img { border-color: #37474f; }
+
+header select{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:6px;padding:6px 8px;font:inherit}
+header select option{color:#000}
