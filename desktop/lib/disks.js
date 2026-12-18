@@ -12,9 +12,11 @@ $bl = @{}; foreach ($b in @(Get-BitLockerVolume)) { $bl[[string]$b.MountPoint] =
 $disks = @(); $errors = @()
 $list = @(Get-Disk -ErrorVariable ge)
 if ($ge) { $errors += [string]$ge[0] }
+$allPartitions = @(Get-Partition -ErrorVariable pe)
+if ($pe) { $errors += [string]$pe[0] }
 foreach ($d in ($list | Sort-Object Number)) {
   $parts = @()
-  foreach ($p in @(Get-Partition -DiskNumber $d.Number)) {
+  foreach ($p in @($allPartitions | Where-Object { $_.DiskNumber -eq $d.Number })) {
     $v = $null
     foreach ($path in @($p.AccessPaths)) { if ($path) { $v = $vols | Where-Object { $_.Path -eq $path } | Select-Object -First 1; if ($v) { break } } }
     $letter = if ($p.DriveLetter -and [int][char]$p.DriveLetter -ne 0) { [string]$p.DriveLetter } else { $null }
@@ -27,7 +29,7 @@ foreach ($d in ($list | Sort-Object Number)) {
     }
   }
   $disks += [ordered]@{
-    number = $d.Number; model = [string]$d.FriendlyName; serial = ([string]$d.SerialNumber).Trim(); size = $d.Size
+    number = $d.Number; model = [string]$d.FriendlyName; serial = ([string]$d.SerialNumber).Trim(); uniqueId = ([string]$d.UniqueId).Trim(); size = $d.Size
     style = [string]$d.PartitionStyle; bus = [string]$d.BusType; health = [string]$d.HealthStatus
     boot = [bool]$d.IsBoot; system = [bool]$d.IsSystem; readOnly = [bool]$d.IsReadOnly; offline = [bool]$d.IsOffline
     sector = $d.LogicalSectorSize; physicalSector = $d.PhysicalSectorSize; partitions = @($parts)
@@ -111,11 +113,14 @@ async function restoreBackup(text) {
   const convert = require('./convert');
   const b = convert.readBackup(text);
   if (process.platform !== 'win32' || process.env.PAKER_DEMO) throw new Error('W trybie demo nie ma czego przywracać.');
-  const found = (await listDisks()).disks.filter((d) => d.size === b.diskSize && d.serial === b.serial && d.sector === b.sector);
+  if (!String(b.serial || '').trim() && !String(b.uniqueId || '').trim()) throw new Error('Kopia nie zawiera jednoznacznego identyfikatora dysku.');
+  const snapshot = await listDisks();
+  if (snapshot.errors.length) throw new Error('Odczyt dysków jest niekompletny.');
+  const found = snapshot.disks.filter((d) => d.size === b.diskSize && d.serial === b.serial && d.sector === b.sector && (!b.uniqueId || d.uniqueId === b.uniqueId));
   if (found.length !== 1) throw new Error(found.length ? 'Pasuje więcej niż jeden dysk – odłącz pozostałe.' : 'Nie ma podłączonego dysku, z którego pochodzi ta kopia.');
   const d = found[0];
   if (d.boot || d.system) throw new Error('To dysk z Windows – tu kopii nie przywracam.');
-  await convert.restore({ disk: d.number, diskSize: d.size, serial: d.serial, sector: d.sector }, text, runScript);
+  await convert.restore({ disk: d.number, diskSize: d.size, serial: d.serial, uniqueId: d.uniqueId || '', sector: d.sector }, text, runScript);
   return d.number;
 }
 

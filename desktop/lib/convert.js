@@ -16,7 +16,7 @@ const wrap = (op, body) => [
   `$ErrorActionPreference='Stop'`, `$ProgressPreference='SilentlyContinue'`, `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8`,
   `try {`,
   `$d = Get-Disk -Number ${int(op.disk)}`,
-  `if ($d.Size -ne ${int(op.diskSize)} -or ([string]$d.SerialNumber).Trim() -ne ${q(op.serial)}) { throw 'Pod tym numerem jest teraz inny dysk. Odśwież listę.' }`,
+  `if ($d.Size -ne ${int(op.diskSize)} -or ([string]$d.SerialNumber).Trim() -ne ${q(op.serial)}${op.uniqueId ? " -or ([string]$d.UniqueId).Trim() -ne " + q(op.uniqueId) : ""}) { throw 'Pod tym numerem jest teraz inny dysk. Odśwież listę.' }`,
   ...body, `'OK'`, `} catch { 'BLAD: ' + $_.Exception.Message }`
 ].join('\n');
 
@@ -100,7 +100,7 @@ function saveBackup(op, d, sector, total) {
   const file = path.join(backupDir, `dysk-${new Date().toISOString().replace(/[:.]/g, '-')}.ptbak`);
   const areas = table.backupAreas(sector, total).map((a) => ({ lba: a.lba, data: d.read(a.lba, a.count).toString('base64') }));
   const letters = op.partitions.filter((p) => p.letter).map((p) => ({ offset: p.offset, letter: p.letter }));
-  const body = { app: 'Partition Tools by Paker', version: 1, model: op.model || '', serial: op.serial, diskSize: op.diskSize, sector, style: op.style === 'GPT' ? 'MBR' : 'GPT', offsets: op.partitions.map((p) => p.offset), letters, areas };
+  const body = { app: 'Partition Tools by Paker', version: 1, model: op.model || '', serial: op.serial, uniqueId: op.uniqueId || '', diskSize: op.diskSize, sector, style: op.style === 'GPT' ? 'MBR' : 'GPT', offsets: op.partitions.map((p) => p.offset), letters, areas };
   fs.writeFileSync(file, JSON.stringify(body), { flag: 'wx' });
   return file;
 }
@@ -156,7 +156,7 @@ async function convertData(op, ps, open = defaults.open) {
 /** Przywraca tablicę z kopii na wskazany dysk (musi się zgadzać rozmiar, numer seryjny i sektor). */
 async function restore(op, text, ps, open = defaults.open) {
   const b = readBackup(text);
-  if (b.diskSize !== op.diskSize || b.serial !== op.serial || b.sector !== op.sector) fail('Ta kopia pochodzi z innego dysku.');
+  if (b.diskSize !== op.diskSize || b.serial !== op.serial || b.sector !== op.sector || (b.uniqueId && b.uniqueId !== op.uniqueId)) fail('Ta kopia pochodzi z innego dysku.');
   await writeOffline(op, b.areas, ps, open, b.sector);
   await ps(verifyScript(op, b.style, b.offsets.map((offset) => ({ offset })), b.letters));
 }

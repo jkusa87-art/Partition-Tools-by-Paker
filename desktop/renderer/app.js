@@ -145,7 +145,7 @@
       data = await window.paker.queueRun($('#runConfirm').value.trim().toUpperCase());
       seg = 0; $('#run').close(); show();
       $('#status').hidden = false;
-      $('#status').textContent = data.error ? `Przerwano. Wykonane: ${data.done.length}. Błąd – ${data.error}` : `Gotowe. Wykonane operacje: ${data.done.length}.`;
+      $('#status').textContent = data.error ? `Przerwano. Wykonane: ${data.done.length}. Niewykonane: ${(data.notRun || []).length}. Błąd – ${data.error}${data.uncertain ? ' / Możliwa częściowa zmiana: ' + data.uncertain : ''}${data.refreshed === false ? ' / ODŚWIEŻ DYSKI' : ''}. Dziennik: ${data.journalPath || ''}` : `Gotowe. Wykonane operacje: ${data.done.length}.`;
     } catch (e) {
       $('#runState').textContent = clean(e);
       $('#runOk').disabled = $('#runCancel').disabled = false;
