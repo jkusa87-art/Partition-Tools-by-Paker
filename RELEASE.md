@@ -1,3 +1,10 @@
+## 0.3.12 – bezpieczeństwo operacji dyskowych
+
+- Trwały dziennik kolejki z informacją o wykonanych, przerwanych i niepewnych operacjach.
+- Powtórna weryfikacja tożsamości dysku przed każdym krokiem; przerwanie przy zmianie urządzenia.
+- Testy symulowane na Windows i Linux oraz test wirtualnego dysku.
+- Nie wznawiaj automatycznie operacji po awarii; sprawdź stan dysku i kopię zapasową.
+
 - tworzenie, usuwanie i formatowanie partycji (NTFS, exFAT, FAT32),
 - litery dysków,
 - powiększanie i zmniejszanie partycji NTFS,

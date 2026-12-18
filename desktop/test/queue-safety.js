@@ -1,0 +1,46 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { createQueue } = require('../lib/queue');
+const { createJournal } = require('../lib/journal');
+const { enrich } = require('../lib/disks');
+const { apply } = require('../lib/ops');
+const snap = () => enrich(structuredClone(require('../lib/demo')));
+const M = 1024 * 1024;
+const format = {type:'format',disk:1,offset:M,fs:'exFAT',label:'X'};
+const del = {type:'delete',disk:1,offset:M};
+(async () => {
+  let actual = snap(), writes = 0;
+  let q = createQueue({read:async()=>structuredClone(actual), execute:async()=>{writes++;}});
+  await q.load(); q.add(format); actual.disks[1].serial='changed';
+  await assert.rejects(q.run('TAK'), /zmieniły/); assert.equal(writes,0);
+  actual=snap(); actual.disks[1].serial=''; await q.load(); assert.throws(()=>q.add(format),/identyfikatora/);
+  actual=snap(); actual.disks[1].serial=actual.disks[0].serial; await q.load(); assert.throws(()=>q.add(format),/identyfikatora/);
+  actual.disks[1].uniqueId='distinct-id'; await q.load(); q.add(format);
+  actual=snap();
+  const entries=[];
+  q=createQueue({read:async()=>structuredClone(actual),execute:async op=>{writes++;actual=apply(actual,op).snap; actual.disks[1].serial='new';},journal:async e=>entries.push(e)});
+  await q.load(); q.add(format); q.add(del);
+  const a=await q.run('TAK'); assert.equal(writes,1); assert.equal(a.done.length,1); assert.equal(a.notRun.length,1); assert.equal(a.uncertain,null);
+  assert.deepEqual(entries.map(e=>e.event),['plan','before','done','failure','finished']);
+  actual=snap(); writes=0;
+  q=createQueue({read:async()=>structuredClone(actual),execute:async()=>{writes++;throw new Error('partly formatted');},journal:async()=>{}});
+  await q.load();q.add(format);q.add(del);
+  const b=await q.run('TAK'); assert.equal(writes,1); assert.equal(b.uncertain.includes('Formatuj'),true); assert.equal(b.notRun.length,1); assert.equal(b.ops.length,0);
+  q=createQueue({read:async()=>snap(),execute:async()=>{throw new Error('must not run');},journal:async()=>{throw new Error('disk full');}});
+  await q.load();q.add(format);await assert.rejects(q.run('TAK'),/disk full/);
+  let mutated=false, release;
+  q=createQueue({read:async()=>{if(mutated) return new Promise((_,reject)=>{release=reject});return snap();},execute:async()=>{mutated=true;}});
+  await q.load();q.add(format);
+  const running=q.run('TAK');
+  while(!release) await new Promise(r=>setImmediate(r));
+  assert.equal(q.busy,true); assert.throws(()=>q.clear(),/Trwa/); release(new Error('device unplugged'));
+  const c=await running; assert.equal(c.refreshed,false);assert.equal(c.done.length,1);assert.throws(()=>q.add(format),/Odśwież/);
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'paker-journal-'));
+  try {
+    const file=path.join(dir,'operations.jsonl'); const log=createJournal(()=>file);await log({event:'plan'});await log({event:'before'});const rows=(await fs.readFile(file,'utf8')).trim().split('\n').map(JSON.parse);assert.deepEqual(rows.map(e=>e.event),['plan','before']);
+  } finally { await fs.rm(dir,{recursive:true,force:true}); }
+  console.log('OK – identity changes, journal, partial failure, refresh lock');
+})().catch(e=>{console.error(e);process.exitCode=1;});

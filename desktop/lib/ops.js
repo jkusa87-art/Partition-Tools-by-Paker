@@ -56,7 +56,7 @@ function apply(source, raw) {
   const disk = snap.disks.find((d) => d.number === raw.disk) || fail('Nie ma takiego dysku. Odśwież listę.');
   if (disk.offline || disk.readOnly) fail('Dysk jest offline albo tylko do odczytu.');
   if (disk.partitions.some((p) => /5808c8aa|af9b60a0/i.test(p.gptType || '') || p.mbrType === 66)) fail('Dyski dynamiczne nie są obsługiwane.');
-  const base = { type: raw.type, disk: disk.number, diskSize: disk.size, serial: disk.serial || '' };
+  const base = { type: raw.type, disk: disk.number, diskSize: disk.size, serial: String(disk.serial || '').trim(), uniqueId: String(disk.uniqueId || '').trim() };
   const where = `dysk ${disk.number}`;
 
   if (snap.converting) fail('Konwersja musi być jedyną operacją w kolejce.');
@@ -90,7 +90,7 @@ function apply(source, raw) {
   const who = `${seg.letter ? seg.letter + ':' : (seg.volume && seg.volume.label) || 'partycja ' + fmtBytes(seg.size)} – ${where}`;
   const locked = lockReason(seg, raw.type);
   if (locked) fail(locked);
-  const op = { ...base, offset, size: seg.size };
+  const op = { ...base, offset, size: seg.size, guid: String(part.guid || '').trim() };
 
   if (raw.type === 'delete') {
     disk.partitions = disk.partitions.filter((p) => p !== part);
@@ -151,12 +151,14 @@ function script(op) {
     `$ErrorActionPreference='Stop'`, `$ProgressPreference='SilentlyContinue'`, `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8`,
     `try {`,
     `$d = Get-Disk -Number ${d}`,
-    `if ($d.Size -ne ${int(op.diskSize)} -or ([string]$d.SerialNumber).Trim() -ne ${q(op.serial)}) { throw 'Pod tym numerem jest teraz inny dysk. Odśwież listę.' }`
+    `if ($d.Size -ne ${int(op.diskSize)} -or ([string]$d.SerialNumber).Trim() -ne ${q(op.serial)}${op.uniqueId ? " -or ([string]$d.UniqueId).Trim() -ne " + q(op.uniqueId) : ""}) { throw 'Pod tym numerem jest teraz inny dysk. Odśwież listę.' }`,
+    `if ($d.IsOffline -or $d.IsReadOnly) { throw 'Dysk jest offline albo tylko do odczytu.' }`
   ];
   const find = [
     `$p = Get-Partition -DiskNumber ${d} | Where-Object { $_.Offset -eq ${op.type === 'create' || op.type === 'init' ? 0 : int(op.offset)} }`,
     `if (-not $p) { throw 'Nie ma już tej partycji. Odśwież listę.' }`,
     `if ([math]::Abs([int64]$p.Size - [int64]${op.type === 'create' || op.type === 'init' ? 0 : int(op.size)}) -gt 2MB) { throw 'Partycja ma inny rozmiar niż przed chwilą. Odśwież listę.' }`,
+    ...(op.guid ? [`if (([string]$p.Guid).Trim() -ne ${q(op.guid)}) { throw 'To już inna partycja. Odśwież listę.' }`] : []),
     `if ($p.IsSystem${op.type === 'resize' ? '' : ' -or $p.IsBoot'}) { throw 'Windows oznacza tę partycję jako systemową.' }`
   ];
   const format = (target) => `${target} | Format-Volume -FileSystem ${FS[op.fs] ? op.fs : fail('System plików.')} -NewFileSystemLabel ${q(op.label)} -Force -Confirm:$false | Out-Null`;
