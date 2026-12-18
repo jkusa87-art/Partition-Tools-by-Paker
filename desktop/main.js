@@ -5,9 +5,13 @@ const path = require('path');
 const disks = require('./lib/disks');
 const { textReport } = require('./lib/layout');
 const { createQueue } = require('./lib/queue');
+const { createJournal } = require('./lib/journal');
 const convert = require('./lib/convert');
 
-const queue = createQueue({ read: disks.listDisks, execute: disks.execute });
+const journalPath = () => path.join(app.getPath('userData'), 'operations.jsonl');
+const queue = createQueue({ read: disks.listDisks, execute: disks.execute, journal: createJournal(journalPath) });
+let restoring = false;
+function noRestore() { if (restoring) throw new Error('Trwa przywracanie tablicy partycji.'); }
 
 // kopie tablic partycji sprzed konwersji
 const backups = () => path.join(app.getPath('documents'), 'Partition Tools - kopie');
@@ -28,7 +32,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.on('close', (e) => {
-    if (!queue.busy) return;
+    if (!queue.busy && !restoring) return;
     e.preventDefault();
     dialog.showMessageBox(win, { type: 'warning', message: 'Trwa zmiana na dysku. Zamknięcie programu lub wyłączenie komputera może uszkodzić dane.' });
   });
@@ -36,15 +40,17 @@ function createWindow() {
 }
 
 const keep = (s) => { last = s; return s; };
-ipcMain.handle('disks:list', async () => keep(await queue.load()));
-ipcMain.handle('queue:add', (_e, op) => keep(queue.add(op)));
-ipcMain.handle('queue:undo', () => keep(queue.undo()));
-ipcMain.handle('queue:clear', () => keep(queue.clear()));
-ipcMain.handle('queue:run', async (_e, confirm) => keep(await queue.run(confirm, (p) => { if (win) win.webContents.send('queue:progress', p); })));
+ipcMain.handle('disks:list', async () => { noRestore(); return keep(await queue.load()); });
+ipcMain.handle('queue:add', (_e, op) => { noRestore(); return keep(queue.add(op)); });
+ipcMain.handle('queue:undo', () => { noRestore(); return keep(queue.undo()); });
+ipcMain.handle('queue:clear', () => { noRestore(); return keep(queue.clear()); });
+ipcMain.handle('queue:run', async (_e, confirm) => { noRestore(); return keep({...await queue.run(confirm, (p) => { if (win && !win.isDestroyed()) win.webContents.send('queue:progress', p); }), journalPath: journalPath() }); });
 ipcMain.handle('part:size', (_e, { disk, partition }) => disks.supportedSize(disk, partition));
-ipcMain.handle('convert:check', (_e, op) => queue.check(op, disks.checkConvert));
+ipcMain.handle('convert:check', (_e, op) => { noRestore(); return queue.check(op, disks.checkConvert); });
 ipcMain.handle('table:restore', async () => {
-  if (queue.busy) throw new Error('Trwa wykonywanie operacji.');
+  if (queue.busy || restoring) throw new Error('Trwa wykonywanie operacji.');
+  restoring = true;
+  try {
   convert.setBackupDir(backups());
   const pick = await dialog.showOpenDialog(win, { title: 'Kopia tablicy partycji', defaultPath: backups(), properties: ['openFile'], filters: [{ name: 'Kopia tablicy partycji', extensions: ['ptbak'] }] });
   if (pick.canceled || !pick.filePaths[0]) return null;
@@ -57,7 +63,8 @@ ipcMain.handle('table:restore', async () => {
     detail: 'Rób to tylko, jeśli po konwersji niczego więcej na tym dysku nie zmieniałeś. Partycje utworzone później znikną.'
   });
   if (ask.response !== 1) return null;
-  return disks.restoreBackup(text);
+  return await disks.restoreBackup(text);
+  } finally { restoring = false; }
 });
 ipcMain.handle('report:save', async () => {
   if (!last) return null;
