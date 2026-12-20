@@ -61,6 +61,13 @@ Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obsz
 - Można dołączyć VHD ręcznie w Windows w trybie [tylko do odczytu](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/attach-vdisk). Oryginał i VHD mają te same identyfikatory tablicy/partycji; przed dołączeniem kopii najlepiej odłączyć oryginał. Nie gwarantujemy rozruchu Windows z VHD. Obraz może zawierać prywatne lub usunięte dane.
 - Testy obejmują stopkę VHD, pełne porównanie SHA-256, przerwanie, kolizję nazw, błędne raporty, nieobsługiwaną geometrię, zmianę pliku oraz dołączenie powstałego VHD w Windows wyłącznie do odczytu na izolowanych dyskach wirtualnych.
 
+## Graficzna zmiana rozmiaru (0.3.19)
+
+- Wybierz partycję i **Zmień rozmiar** (także z prawego przycisku myszy). Przeciągaj uchwyt na prawej krawędzi. Pasek pokazuje zajęte miejsce, wolne miejsce w partycji i nieprzydzielone miejsce bezpośrednio za nią; obok widoczny jest poprzedni i planowany rozmiar.
+- Pole MB, przyciski Minimum/Maksimum/Przywróć rozmiar oraz klawisze strzałek (Shift: większy krok), Home/End dają dokładną kontrolę. Podgląd nie zapisuje na dysku; **Dodaj do kolejki** oraz **Zastosuj** działają jak wcześniej.
+- Na istniejącej partycji zakres jest przecięciem rzeczywistej geometrii, zajętego miejsca oraz ograniczeń Windows. Brak wyniku kontroli blokuje zmianę. Dla niezastosowanych zmian kolejki zakres jest symulacją kontrolowaną ponownie przez Windows przy wykonaniu.
+- Obsługiwany jest dotychczasowy mechanizm zmiany rozmiaru, nie przenoszenie początku partycji ani przesuwanie danych przed partycją. Mechanizm nie znosi blokad partycji chronionych i BitLockera.
+
 ## Kontrola planu przywracania dysku (0.3.18)
 - W menu dysku: **Sprawdź plan przywracania RAW**. Wstępna kontrola wyłącznie do odczytu; brak fizycznego zapisu. Porównuje pojemność, sektor logiczny, stan offline, RAW bez partycji i blokuje systemowe oraz tylko do odczytu nośniki. RAW nie jest dowodem braku danych – nie czyść dysku w celu wykonania testu.
 - Na kwalifikującym się celu ponownie liczy SHA-256 całego obrazu z raportem Paker, analizuje podstawową tablicę partycji i sprawdza aktualny odczyt Windows. Raport nie jest podpisany; nie zastępuje kopii ważnych plików.

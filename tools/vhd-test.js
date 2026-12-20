@@ -137,8 +137,14 @@ const diskpart = (lines) => {
   const originalVhd=testDisk(SIZES[4]);if(originalVhd.readOnly)diskpart([`select disk ${originalVhd.number}`,'attributes disk clear readonly']);state=await q.load();
 
   console.log('zmniejszanie i powiększanie');
+  const visual=require('../desktop/renderer/resize-editor'), resizeDisk=testDisk(SIZES[0]), resizePart=byLetter('T');
+  const resizeGeometry=visual.geometry(resizeDisk,resizePart,resizeDisk.segments[resizeDisk.segments.findIndex(p=>p.offset===start)+1]);
+  const resizeRange=visual.limits(resizeGeometry,await disks.supportedSize(resizeDisk.number,resizePart.number));
+  assert.ok(resizeRange && visual.proposed(resizeGeometry,resizeRange,300),JSON.stringify(resizeRange));
+  assert.ok(!visual.proposed(resizeGeometry,resizeRange,resizeRange.min-1));
+  assert.ok(!visual.proposed(resizeGeometry,resizeRange,resizeRange.max+1));
   await apply(SIZES[0], [{ type: 'resize', offset: start, newSize: 300 * M }]);
-  assert.ok(Math.abs(byLetter('T').size - 300 * M) <= 2 * M); same('T');
+  assert.ok(Math.abs(byLetter('T').size - 300 * M) <= 2 * M); assert.strictEqual(byLetter('T').offset,start); same('T');
   await apply(SIZES[0], [
     { type: 'delete', offset: start + 600 * M },
     { type: 'resize', offset: start, newSize: 800 * M }
