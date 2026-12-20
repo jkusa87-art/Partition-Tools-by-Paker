@@ -7,10 +7,11 @@ const { textReport } = require('./lib/layout');
 const { createQueue } = require('./lib/queue');
 const { createJournal } = require('./lib/journal');
 const convert = require('./lib/convert');
+const imageReader = require('./lib/image-reader');
 
 const journalPath = () => path.join(app.getPath('userData'), 'operations.jsonl');
 const queue = createQueue({ read: disks.listDisks, execute: disks.execute, journal: createJournal(journalPath) });
-let restoring = false, inspecting = false, scanController = null, imageController = null;
+let restoring = false, inspecting = false, scanController = null, imageController = null, readerController = null, selectedImage = null;
 function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywracanie lub diagnostyka dysku.'); }
 function diagnosticGuard() { noRestore(); if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.'); }
 
@@ -73,6 +74,25 @@ ipcMain.handle('disk:image', async (_e,target) => {
   } finally {imageController=null;inspecting=false;}
 });
 ipcMain.handle('image:cancel',()=>{ imageController?.abort(); });
+
+function readerGuard() { noRestore(); if (queue.busy || last?.ops.length) throw Error('Najpierw zastosuj lub wyczyść pozostałe.'); }
+ipcMain.handle('image:inspect', async (_e,options) => {
+  readerGuard(); inspecting=true; readerController=new AbortController();selectedImage=null;
+  try {
+    const pick=await dialog.showOpenDialog(win,{title:'Otwórz obraz RAW',properties:['openFile'],filters:[{name:'Obraz sektorowy',extensions:['img']}]});
+    if(pick.canceled||!pick.filePaths[0])return {status:'no-file'};
+    const {fingerprint,...result}=await imageReader.inspectImage(pick.filePaths[0],{sectorChoice:options?.sectorChoice,verify:options?.verify,signal:readerController.signal,progress:p=>{if(win&&!win.isDestroyed())win.webContents.send('image:verify-progress',p);}});
+    if(result.status==='completed')selectedImage={file:pick.filePaths[0],fingerprint};
+    return result;
+  }finally{readerController=null;inspecting=false;}
+});
+ipcMain.handle('image:inspect-cancel',()=>{readerController?.abort();});
+ipcMain.handle('image:hex',async (_e,offset)=>{
+  readerGuard();if(!selectedImage)throw Error('Najpierw otwórz obraz RAW.');inspecting=true;
+  try{return await imageReader.readHex(selectedImage.file,selectedImage.fingerprint,offset);}
+  catch(e){selectedImage=null;throw e;}finally{inspecting=false;}
+});
+ipcMain.handle('image:inspect-close',()=>{noRestore();selectedImage=null;});
 ipcMain.handle('volume:browse', async (_e,target) => {
   diagnosticGuard(); inspecting=true;
   try { const folder=await disks.browseVolume(target); const error=await shell.openPath(folder); if(error) throw new Error(error); return true; }

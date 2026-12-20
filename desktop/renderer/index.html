@@ -17,6 +17,7 @@
     <div class="actions">
       <select id="lang" aria-label="Language" data-notr></select>
       <button id="btnRefresh">Odśwież</button>
+      <button id="btnImageReader">Otwórz obraz RAW…</button>
       <button id="btnReport">Zapisz raport</button>
       <button id="btnRestore">Przywróć tablicę…</button>
       <button id="btnFeedback">Prześlij uwagi</button>
@@ -60,6 +61,25 @@
     <progress id="imageProgress" max="100" value="0" aria-label="Postęp tworzenia obrazu"></progress>
     <div id="imageStats" class="note" aria-live="polite"></div><div id="imageResult" aria-live="polite"></div>
     <div class="row"><button id="imageClose">Zamknij</button><button id="imageCancel" hidden>Zatrzymaj</button><button id="imageStart" class="dark">Wybierz plik i utwórz obraz</button></div>
+  </dialog>
+  <dialog id="readerDialog">
+    <h3>Analiza obrazu RAW (tylko odczyt)</h3>
+    <p>Odczytaj tablicę partycji i dane HEX bez montowania obrazu oraz bez zapisywania do niego.</p>
+    <label>Sektor logiczny: <select id="readerSector"><option value="auto">Automatycznie (raport lub 512 B)</option><option value="512">512 B</option><option value="4096">4096 B</option></select></label>
+    <label><input id="readerVerify" type="checkbox" checked> Oblicz i porównaj SHA-256 całego pliku</label>
+    <progress id="readerProgress" max="100" value="0" aria-label="Weryfikacja SHA-256"></progress>
+    <div id="readerStatus" aria-live="polite"></div>
+    <section id="readerDetails" hidden>
+      <div id="readerInfo"></div>
+      <p class="note">Porównanie SHA-256 z raportem nie potwierdza jego autentyczności. Podgląd nie sprawdza systemu plików ani zapasowej GPT.</p>
+      <div id="readerLayoutError" class="hint" hidden></div>
+      <div id="readerTableWrap" hidden><table id="readerTable"></table></div>
+      <details id="readerHexDetails"><summary>Podgląd HEX (512 B)</summary>
+        <label>Offset w bajtach: <input id="readerOffset" type="number" min="0" step="1" value="0"> <button id="readerHexRead">Odczytaj</button></label>
+        <div id="readerHexError" aria-live="polite"></div><pre id="readerHex" data-notr></pre>
+      </details>
+    </section>
+    <div class="row"><button id="readerClose">Zamknij</button><button id="readerCancel" hidden>Zatrzymaj</button><button id="readerStart" class="dark">Wybierz obraz .img</button></div>
   </dialog>
   <dialog id="opd">
     <h3 id="opTitle"></h3><div id="opBody"></div><div id="opErr" class="err"></div>

@@ -360,6 +360,42 @@
   $('#imageClose').onclick=()=>$('#imageDialog').close();
   $('#imageDialog').addEventListener('cancel',e=>{if(imageRunning)e.preventDefault();});
   window.paker.onImageProgress(imageProgress);
+  let readerRunning=false,readerHexRunning=false,readerSize=0;
+  const HASH_RESULTS={match:'SHA-256 zgodna z raportem.',mismatch:'NIEZGODNA suma SHA-256 – nie przywracaj tego obrazu.', 'no-reference':'Obliczono SHA-256, ale brak raportu do porównania.', 'invalid-report':'Raport SHA-256 jest nieprawidłowy lub zmienił się.', 'not-checked':'Nie obliczono SHA-256.'};
+  function readerReset(){readerSize=0;$('#readerDetails').hidden=true;$('#readerProgress').value=0;$('#readerStatus').textContent='';$('#readerStatus').removeAttribute('data-state');$('#readerHexError').textContent='';$('#readerHex').textContent='';$('#readerHexDetails').open=false;$('#readerOffset').value='0';}
+  $('#btnImageReader').onclick=()=>{if(loading||adding)return;readerReset();$('#readerSector').value='auto';$('#readerVerify').checked=true;$('#readerDialog').showModal();};
+  function verifyProgress(p){if(!readerRunning||!p.size)return;const percent=p.readBytes/p.size*100;$('#readerProgress').value=percent;$('#readerStatus').textContent=`Weryfikacja SHA-256: ${fb(p.readBytes)} / ${fb(p.size)} (${percent.toFixed(1)}%)`;}
+  window.paker.onVerifyProgress(verifyProgress);
+  async function runReader(){
+    if(readerRunning||readerHexRunning)return;readerReset();readerRunning=true;
+    for(const id of ['readerStart','readerClose','readerSector','readerVerify'])$('#'+id).disabled=true;
+    $('#readerCancel').hidden=false;$('#readerCancel').disabled=false;$('#readerStatus').textContent='Wybierz obraz .img';
+    try{
+      const choice=$('#readerSector').value;const r=await window.paker.inspectImage({sectorChoice:choice==='auto'?'auto':Number(choice),verify:$('#readerVerify').checked});
+      if(r.status!=='completed'){$('#readerStatus').textContent=r.status==='cancelled'?'Weryfikacja przerwana.':'Anulowano wybór pliku.';return;}
+      readerSize=r.size;$('#readerDetails').hidden=false;$('#readerProgress').value=r.sha256?100:0;
+      $('#readerStatus').dataset.state=r.hashStatus;$('#readerStatus').textContent=HASH_RESULTS[r.hashStatus]||'Nie obliczono SHA-256.';
+      const sources={report:'Z raportu',assumed:'Założono 512 B (możesz wybrać 4096 B)',manual:'Wybrano ręcznie'};
+      $('#readerInfo').innerHTML=kv([['Plik',r.file],['Rozmiar',fb(r.size)],['Sektor logiczny',r.sector+' B'],['Źródło geometrii',sources[r.sectorSource]],['Tablica partycji',r.layout?.style||'Nierozpoznana'],['SHA-256',r.sha256],['SHA-256 z raportu',r.expectedHash||'—']]);
+      $('#readerLayoutError').hidden=!r.layoutError&&!r.geometryConflict;
+      $('#readerLayoutError').textContent=[r.geometryConflict?'Wybrany sektor różni się od sektora z raportu.':null,r.layoutError].filter(Boolean).join(' ');
+      $('#readerTableWrap').hidden=!r.layout;
+      if(r.layout)$('#readerTable').innerHTML='<thead><tr><th>Partycja</th><th>Typ</th><th>LBA</th><th>Offset (bajty)</th><th>Rozmiar</th></tr></thead><tbody>'+r.layout.parts.map((p,i)=>`<tr><td>${i+1}${p.logical?' (logiczna)':''}</td><td>${esc(p.type)}</td><td>${p.lba}</td><td>${p.offset}</td><td>${fb(p.size)}</td></tr>`).join('')+'</tbody>';
+      $('#readerOffset').max=String(r.size-1);$('#readerHex').textContent=r.hex;$('#readerHexRead').disabled=false;
+    }catch(e){$('#readerStatus').textContent=clean(e);}
+    finally{readerRunning=false;for(const id of ['readerStart','readerClose','readerSector','readerVerify'])$('#'+id).disabled=false;$('#readerCancel').hidden=true;}
+  }
+  $('#readerStart').onclick=runReader;
+  $('#readerCancel').onclick=async()=>{$('#readerCancel').disabled=true;try{await window.paker.cancelInspect();}catch(e){$('#readerStatus').textContent=clean(e);}};
+  $('#readerHexRead').onclick=async()=>{
+    const raw=$('#readerOffset').value,offset=Number(raw);if(!raw||!Number.isSafeInteger(offset)||offset<0||offset>=readerSize){$('#readerHexError').textContent='Offset poza obrazem.';return;}
+    readerHexRunning=true;$('#readerHexRead').disabled=true;$('#readerClose').disabled=true;$('#readerStart').disabled=true;$('#readerHexError').textContent='';
+    try{const r=await window.paker.imageHex(offset);$('#readerHex').textContent=r.hex;}catch(e){$('#readerHex').textContent='';$('#readerHexError').textContent=clean(e);}
+    finally{readerHexRunning=false;$('#readerHexRead').disabled=false;$('#readerClose').disabled=false;$('#readerStart').disabled=false;}
+  };
+  $('#readerClose').onclick=()=>$('#readerDialog').close();
+  $('#readerDialog').addEventListener('cancel',e=>{if(readerRunning||readerHexRunning)e.preventDefault();});
+  $('#readerDialog').addEventListener('close',()=>{readerReset();void window.paker.closeInspect().catch(()=>{});});
   async function checkTable() {
     const d = data.disks[disk];
     $('#checkClose').disabled = true;

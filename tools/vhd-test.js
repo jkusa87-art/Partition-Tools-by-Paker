@@ -85,6 +85,10 @@ const diskpart = (lines) => {
   assert.strictEqual(im.status,'completed',JSON.stringify(im));assert.strictEqual(fs.statSync(imagePath).size,stable.size);
   assert.strictEqual(require('crypto').createHash('sha256').update(fs.readFileSync(imagePath)).digest('hex'),im.sha256);
   assert.ok(fs.readFileSync('R:\\image-test.bin').equals(Buffer.alloc(1024*1024,0x71)));same('T');
+  const reader=require('../desktop/lib/image-reader');const info=await reader.inspectImage(imagePath);
+  assert.strictEqual(info.hashStatus,'match');assert.strictEqual(info.sha256,im.sha256);assert.strictEqual(info.sector,stable.sector);
+  assert.strictEqual(info.layout.style,stable.style);assert.strictEqual(info.layout.parts.length,stable.segments.filter(s=>!s.free).length);
+  const preview=await reader.readHex(imagePath,info.fingerprint,0);assert.strictEqual(preview.length,512);assert.ok(preview.hex.includes('000000000000'));
   fs.unlinkSync(imagePath);fs.unlinkSync(im.manifest);
   diskpart([`select disk ${stable.number}`,'attributes disk clear readonly']);state=await q.load();
 

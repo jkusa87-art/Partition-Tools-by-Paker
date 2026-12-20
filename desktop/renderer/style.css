@@ -94,3 +94,15 @@ header select option{color:#000}
 #imageProgress {width:100%;height:18px;accent-color:var(--teal-dark);margin:8px 0;}
 #imageResult {overflow-wrap:anywhere;margin-top:12px;}
 #imageStats {font-variant-numeric:tabular-nums;}
+
+#readerDialog { width:min(780px,calc(100vw - 32px)); max-height:calc(100vh - 32px); overflow:auto; }
+#readerProgress {width:100%;height:18px;accent-color:var(--teal-dark);margin:8px 0;}
+#readerStatus,#readerInfo,#readerLayoutError,#readerHexError{overflow-wrap:anywhere;}
+#readerTableWrap{overflow-x:auto;margin:8px 0;}
+#readerTable td{overflow-wrap:anywhere;}
+#readerHex{overflow:auto;max-height:270px;padding:8px;background:var(--bg);color:var(--ink);font:12px/1.45 monospace;border:1px solid var(--muted);}
+#readerOffset{max-width:180px;}
+#readerStatus[data-state="match"]{font-weight:600;color:#166534;}
+#readerStatus[data-state="mismatch"],#readerStatus[data-state="invalid-report"]{font-weight:700;color:#b91c1c;}
+:root[data-theme="dark"] #readerStatus[data-state="match"]{color:#86efac;}
+:root[data-theme="dark"] #readerStatus[data-state="mismatch"],:root[data-theme="dark"] #readerStatus[data-state="invalid-report"]{color:#fca5a5;}
