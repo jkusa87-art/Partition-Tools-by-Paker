@@ -1,3 +1,10 @@
+## 0.3.16 – analiza obrazów RAW i podgląd HEX
+
+- Otwieranie plików `.img` bez montowania lub zapisu. Podgląd podstawowych tablic MBR/GPT (512/4096 B), zakresów partycji, typów i LBA.
+- Opcjonalna weryfikacja całego pliku SHA-256 z raportem Paker, z osobnymi wynikami zgodności, niezgodności, braku i uszkodzenia raportu. Podgląd HEX 512 B od wybranego offsetu.
+- Pliki zmienione podczas odczytu, niebezpieczne granice tablicy i błędne offsety są odrzucane. Testy na syntetycznych plikach oraz obrazach VHD na Windows.
+- Nie jest to jeszcze montowanie obrazu, edytor HEX, przywracanie danych ani pełna kontrola systemu plików i zapasowego GPT. Raport SHA-256 nie ma podpisu autentyczności.
+
 ## 0.3.15 – obraz sektorowy z weryfikacją SHA-256
 
 - Tworzenie obrazu RAW `.img` z dysku offline lub tylko do odczytu, z wykluczeniem aktywnego dysku systemowego. Kopia na nowy plik na innym podstawowym dysku NTFS, bez nadpisywania.

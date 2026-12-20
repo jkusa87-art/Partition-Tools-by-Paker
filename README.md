@@ -47,6 +47,13 @@ Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obsz
 - Nowy plik powstaje na innym, podstawowym dysku NTFS. Wymaga wolnego miejsca o rozmiarze całego źródła, nie obsługuje udziałów sieciowych ani punktów montowania folderów. Program nie nadpisuje istniejących plików. Odczyt źródła jest wyłącznie w trybie `r`.
 - Po zapisaniu obraz jest ponownie odczytany i porównany SHA-256; publikacja końcowej nazwy jest możliwa tylko po weryfikacji. Przerwane kopie pozostają wyraźnie oznaczone `.partial`. Obraz może zawierać dane prywatne i usunięte pliki. Przenoszenie obrazu na inny fizyczny dysk i przywracanie nie zostały jeszcze wdrożone.
 
+## Analiza i odczyt obrazu RAW (0.3.16)
+- Przycisk **Otwórz obraz RAW…** otwiera ukończone pliki `.img` wyłącznie w trybie odczytu, bez montowania ich przez system. Wybierz 512 lub 4096 B, albo automatycznie rozmiar sektora z raportu; bez poprawnego raportu domyślnie przyjmujemy 512 B.
+- Podgląd podstawowej MBR (w tym łańcucha EBR) lub podstawowej GPT z zakresami partycji, rozmiarem i LBA. Odrzuca nieprawidłowe granice, nakładanie i odczyty poza plikiem. Nie weryfikuje pełnego systemu plików ani zapasowej GPT.
+- Opcjonalne przeliczenie SHA-256 całego pliku i porównanie z plikiem `.img.sha256.json` w formacie Paker. Brak lub błąd raportu nigdy nie jest oznaczany jako zgodność; porównanie nie jest uwierzytelnieniem raportu. Przy zmianie pliku odczyt jest odrzucany. Można zatrzymać długą weryfikację.
+- Podgląd HEX do 512 bajtów od wybranego offsetu w obrębie obrazu, w trybie wyłącznie do odczytu. Nie jest edytorem sektorów; nie montuje partycji i nie odzyskuje plików.
+- Testy na plikach RAW MBR/GPT (512 i 4096 B), błędy sumy, zmieniony raport, uszkodzone granice, przerwanie i brak zapisu; test obrazu faktycznie wyeksportowanego z wirtualnego dysku Windows.
+
 ## Plan funkcjonalny – narzędzie serwisowe klasy DiskGenius
 - P0: menu, obsługa błędów, bezpieczna identyfikacja dysków, VHD i testy interfejsu.
 - P1: przesuwanie, dzielenie i łączenie partycji, zmiana rozmiaru z wolnym miejscem przed partycją, tryb offline/WinPE; klonowanie dysków i partycji oraz migracja Windows; obrazy i weryfikacja kopii.
