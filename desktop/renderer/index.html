@@ -52,6 +52,15 @@
     <div id="scanStats" class="note" aria-live="polite"></div><div id="scanResult" aria-live="polite"></div>
     <div class="row"><button id="scanClose">Zamknij</button><button id="scanCancel" hidden>Zatrzymaj</button><button id="scanStart" class="dark">Rozpocznij test</button></div>
   </dialog>
+  <dialog id="imageDialog">
+    <h3 id="imageTitle"></h3>
+    <p id="imageSize"></p>
+    <p>Obraz jest kopią wszystkich sektorów, także wolnej przestrzeni. Wybierz nowy plik na innym dysku NTFS. Źródło musi być offline lub tylko do odczytu; aktywny dysk systemowy jest wykluczony.</p>
+    <p class="note">Plik obrazu może zawierać prywatne lub usunięte dane. Raport zawiera identyfikatory źródła. Nie udostępniaj ich bez potrzeby.</p>
+    <progress id="imageProgress" max="100" value="0" aria-label="Postęp tworzenia obrazu"></progress>
+    <div id="imageStats" class="note" aria-live="polite"></div><div id="imageResult" aria-live="polite"></div>
+    <div class="row"><button id="imageClose">Zamknij</button><button id="imageCancel" hidden>Zatrzymaj</button><button id="imageStart" class="dark">Wybierz plik i utwórz obraz</button></div>
+  </dialog>
   <dialog id="opd">
     <h3 id="opTitle"></h3><div id="opBody"></div><div id="opErr" class="err"></div>
     <div class="row"><button id="opCancel">Anuluj</button><button id="opOk" class="dark">Dodaj do kolejki</button></div>

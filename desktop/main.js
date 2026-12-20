@@ -10,7 +10,7 @@ const convert = require('./lib/convert');
 
 const journalPath = () => path.join(app.getPath('userData'), 'operations.jsonl');
 const queue = createQueue({ read: disks.listDisks, execute: disks.execute, journal: createJournal(journalPath) });
-let restoring = false, inspecting = false, scanController = null;
+let restoring = false, inspecting = false, scanController = null, imageController = null;
 function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywracanie lub diagnostyka dysku.'); }
 function diagnosticGuard() { noRestore(); if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.'); }
 
@@ -63,6 +63,16 @@ ipcMain.handle('disk:scan', async (_e,{target,mode}) => {
   finally { scanController=null; inspecting=false; }
 });
 ipcMain.handle('scan:cancel', () => { scanController?.abort(); });
+ipcMain.handle('disk:image', async (_e,target) => {
+  diagnosticGuard(); inspecting=true; imageController=new AbortController();
+  try {
+    if(!Number.isSafeInteger(target?.disk)||target.disk<0)throw Error('Nieprawidłowy dysk.');
+    const pick=await dialog.showSaveDialog(win,{title:'Zapisz obraz dysku',defaultPath:path.join(app.getPath('documents'),`Dysk-${target.disk}-${new Date().toISOString().slice(0,10)}.img`),filters:[{name:'Obraz sektorowy',extensions:['img']}]});
+    if(pick.canceled||!pick.filePath)return {status:'no-file'};
+    return await disks.imageDisk(target,pick.filePath,imageController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('image:progress',p);});
+  } finally {imageController=null;inspecting=false;}
+});
+ipcMain.handle('image:cancel',()=>{ imageController?.abort(); });
 ipcMain.handle('volume:browse', async (_e,target) => {
   diagnosticGuard(); inspecting=true;
   try { const folder=await disks.browseVolume(target); const error=await shell.openPath(folder); if(error) throw new Error(error); return true; }
