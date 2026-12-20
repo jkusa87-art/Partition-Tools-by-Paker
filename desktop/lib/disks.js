@@ -196,6 +196,27 @@ async function convertToVhd(source,output,expected,signal,progress){
     if(again.file!==dir.file||!require('node:util').isDeepStrictEqual(dest,actual))throw Error('Dysk docelowy zmienił tożsamość.');
   }});
 }
+async function nativeProbeDisk(target){
+  const before=resolveTarget(await listDisks(),target),probe=require('./native-disk-probe');
+  const raw=JSON.parse(await powershell(probe.makeScript(before.number),45000));const result=probe.validateProbe(raw,before.number);
+  const after=resolveTarget(await listDisks(),target);
+  if(before.sector!==after.sector||before.style!==after.style||before.offline!==after.offline||before.readOnly!==after.readOnly||before.boot!==after.boot||before.system!==after.system||before.serial!==after.serial||before.uniqueId!==after.uniqueId||!require('node:util').isDeepStrictEqual(before.partitions,after.partitions))throw Error('Dysk zmienił się podczas odczytu uchwytu.');
+  return result;
+}
+async function inspectRestorePlan(target,source,signal,progress){
+  const plan=require('./restore-plan'),reader=require('./image-reader');const d=resolveTarget(await listDisks(),target);
+  if(d.boot||d.system||d.partitions?.some(p=>p.boot||p.system))return plan.evaluate(d,null,null,null);
+  const expected=plan.diskReasons(d);const image=await reader.inspectImage(source,{sectorChoice:'auto',verify:expected.length===0,signal,progress});
+  if(image.status==='cancelled')return {status:'cancelled',writeEnabled:false};
+  let native=null,probeError=null;
+  try{native=await nativeProbeDisk(target);}catch(e){probeError=String(e.message||e).slice(0,500);}
+  if(signal?.aborted)return {status:'cancelled',writeEnabled:false};
+  const now=resolveTarget(await listDisks(),target);
+  if(d.serial!==now.serial||d.uniqueId!==now.uniqueId||d.size!==now.size||d.sector!==now.sector||d.style!==now.style||d.offline!==now.offline||d.readOnly!==now.readOnly||d.boot!==now.boot||d.system!==now.system||!require('node:util').isDeepStrictEqual(d.partitions,now.partitions))throw Error('Dysk zmienił się podczas sprawdzania planu.');
+  // Recheck the file fingerprint without changing it after the potentially slow native probe.
+  const held=await reader.openImage(source,image.fingerprint);try{await reader.stable(source,held.handle,held.stat);}finally{await held.handle.close();}
+  return plan.evaluate(now,image,native,probeError);
+}
 async function browseVolume(target) {
   const d=resolveTarget(await listDisks(), target);
   const p=d.partitions.find(p=>p.offset===target.offset && p.letter===target.letter);
@@ -210,5 +231,5 @@ async function checkTable(target) {
   finally { file.close(); }
 }
 
-module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, convertToVhd, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
+module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, convertToVhd, nativeProbeDisk, inspectRestorePlan, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
 

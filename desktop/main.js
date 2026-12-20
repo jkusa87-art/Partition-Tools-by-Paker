@@ -12,7 +12,7 @@ const fixedVhd = require('./lib/fixed-vhd');
 
 const journalPath = () => path.join(app.getPath('userData'), 'operations.jsonl');
 const queue = createQueue({ read: disks.listDisks, execute: disks.execute, journal: createJournal(journalPath) });
-let restoring = false, inspecting = false, scanController = null, imageController = null, readerController = null, selectedImage = null, vhdController = null;
+let restoring = false, inspecting = false, scanController = null, imageController = null, readerController = null, selectedImage = null, vhdController = null, planController = null;
 function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywracanie lub diagnostyka dysku.'); }
 function diagnosticGuard() { noRestore(); if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.'); }
 
@@ -107,6 +107,16 @@ ipcMain.handle('image:vhd',async()=>{
   }finally{vhdController=null;inspecting=false;}
 });
 ipcMain.handle('vhd:cancel',()=>{vhdController?.abort();});
+ipcMain.handle('disk:restore-plan',async(_e,target)=>{
+  diagnosticGuard();inspecting=true;planController=new AbortController();
+  try{
+    const pick=await dialog.showOpenDialog(win,{title:'Wybierz obraz RAW do sprawdzenia planu',properties:['openFile'],filters:[{name:'Obraz sektorowy',extensions:['img']}]});
+    if(pick.canceled||!pick.filePaths[0])return {status:'no-file',writeEnabled:false};
+    return await disks.inspectRestorePlan(target,pick.filePaths[0],planController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('restore-plan:progress',p);});
+  }finally{planController=null;inspecting=false;}
+});
+ipcMain.handle('restore-plan:cancel',()=>{planController?.abort();});
+
 
 ipcMain.handle('volume:browse', async (_e,target) => {
   diagnosticGuard(); inspecting=true;

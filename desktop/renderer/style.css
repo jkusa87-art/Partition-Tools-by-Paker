@@ -110,3 +110,12 @@ header select option{color:#000}
 #vhdDialog{width:min(650px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;}
 #vhdProgress{width:100%;height:18px;accent-color:var(--teal-dark);margin:8px 0;}
 #vhdResult{overflow-wrap:anywhere;}
+
+#restorePlanDialog{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;}
+#restorePlanProgress{width:100%;height:18px;accent-color:var(--teal-dark);margin:8px 0;}
+#restorePlanStatus,#restorePlanReasons,#restorePlanInfo{overflow-wrap:anywhere;}
+#restorePlanReasons li{margin:5px 0;}
+#restorePlanStatus[data-state="checked"]{color:#166534;font-weight:600;}
+#restorePlanStatus[data-state="blocked"]{color:#b91c1c;font-weight:700;}
+:root[data-theme="dark"] #restorePlanStatus[data-state="checked"]{color:#86efac;}
+:root[data-theme="dark"] #restorePlanStatus[data-state="blocked"]{color:#fca5a5;}
