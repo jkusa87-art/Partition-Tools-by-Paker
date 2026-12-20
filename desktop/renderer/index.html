@@ -18,6 +18,7 @@
       <select id="lang" aria-label="Language" data-notr></select>
       <button id="btnRefresh">Odśwież</button>
       <button id="btnImageReader">Otwórz obraz RAW…</button>
+      <button id="btnVhd">RAW → VHD…</button>
       <button id="btnReport">Zapisz raport</button>
       <button id="btnRestore">Przywróć tablicę…</button>
       <button id="btnFeedback">Prześlij uwagi</button>
@@ -80,6 +81,15 @@
       </details>
     </section>
     <div class="row"><button id="readerClose">Zamknij</button><button id="readerCancel" hidden>Zatrzymaj</button><button id="readerStart" class="dark">Wybierz obraz .img</button></div>
+  </dialog>
+  <dialog id="vhdDialog">
+    <h3>Przywróć obraz do nowego dysku VHD</h3>
+    <p>Utwórz wirtualny dysk VHD z obrazu RAW i prawidłowego raportu SHA-256 Paker. Dane zostaną ponownie odczytane i zweryfikowane przed udostępnieniem pliku.</p>
+    <p>Obsługiwane są obrazy z sektorem 512 B, od 3 MiB do 2040 GiB. Wybierz nowy plik na lokalnym woluminie NTFS z odpowiednią ilością wolnego miejsca.</p>
+    <p class="hint">Program nie montuje VHD i niczego nie nadpisuje. VHD zawiera identyfikatory źródłowych partycji; dołączaj go tylko do odczytu, najlepiej po odłączeniu oryginalnego dysku. Nie jest to migracja działającego Windows.</p>
+    <progress id="vhdProgress" max="100" value="0" aria-label="Postęp tworzenia VHD"></progress>
+    <div id="vhdStats" class="note" aria-live="polite"></div><div id="vhdResult" aria-live="polite"></div>
+    <div class="row"><button id="vhdClose">Zamknij</button><button id="vhdCancel" hidden>Zatrzymaj</button><button id="vhdStart" class="dark">Wybierz RAW i utwórz VHD</button></div>
   </dialog>
   <dialog id="opd">
     <h3 id="opTitle"></h3><div id="opBody"></div><div id="opErr" class="err"></div>

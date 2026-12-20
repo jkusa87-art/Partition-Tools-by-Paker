@@ -1,3 +1,10 @@
+## 0.3.17 – odtwarzanie obrazu do nowego wirtualnego dysku VHD
+
+- Konwersja RAW `.img` z prawidłowym raportem SHA-256 Paker do nowego stałorozmiarowego `.vhd`. Sektor 512 B, 3 MiB–2040 GiB, lokalny wolumin NTFS; bez nadpisywania ani montowania.
+- Kopia wszystkich sektorów, standardowa stopka VHD, ponowny odczyt, kontrola danych i SHA-256 całego pliku. Raport JSON z obydwiema sumami, przerwanie i oznaczone pliki `.partial`.
+- Testy na plikach i ponowne dołączenie utworzonego VHD w izolowanym środowisku testowym Windows w trybie tylko do odczytu.
+- Nie jest to jeszcze zapis obrazu na rzeczywisty dysk, VHDX, migracja aktywnego systemu Windows ani odzyskiwanie skasowanych plików. Kopia zachowuje identyfikatory oryginalnych partycji; nie montuj jednocześnie oryginału i kopii. Raport nie potwierdza autentyczności danych.
+
 ## 0.3.16 – analiza obrazów RAW i podgląd HEX
 
 - Otwieranie plików `.img` bez montowania lub zapisu. Podgląd podstawowych tablic MBR/GPT (512/4096 B), zakresów partycji, typów i LBA.

@@ -396,6 +396,22 @@
   $('#readerClose').onclick=()=>$('#readerDialog').close();
   $('#readerDialog').addEventListener('cancel',e=>{if(readerRunning||readerHexRunning)e.preventDefault();});
   $('#readerDialog').addEventListener('close',()=>{readerReset();void window.paker.closeInspect().catch(()=>{});});
+  let vhdRunning=false;
+  $('#btnVhd').onclick=()=>{if(loading||adding)return;$('#vhdProgress').value=0;$('#vhdResult').textContent='';$('#vhdStats').textContent='';$('#vhdDialog').showModal();};
+  function vhdProgress(p){if(!vhdRunning||!p.size)return;const percent=(p.copied+p.verified)/(2*p.size)*100;$('#vhdProgress').value=percent;const stage=p.phase==='verify'?'Weryfikacja SHA-256':'Kopiowanie sektorów';const done=p.phase==='verify'?p.verified:p.copied;$('#vhdStats').textContent=`${stage}: ${fb(done)} / ${fb(p.size)} (${(done/p.size*100).toFixed(1)}%)`;}
+  window.paker.onVhdProgress(vhdProgress);
+  const vhdLine=value=>{const p=document.createElement('p');p.textContent=value;$('#vhdResult').append(p);};
+  $('#vhdStart').onclick=async()=>{
+    if(vhdRunning)return;vhdRunning=true;$('#vhdStart').disabled=true;$('#vhdClose').disabled=true;$('#vhdCancel').hidden=false;$('#vhdCancel').disabled=false;$('#vhdProgress').value=0;$('#vhdResult').textContent='Wybierz obraz .img';$('#vhdStats').textContent='';
+    try{const r=await window.paker.convertVhd();vhdProgress(r);
+      if(r.status==='completed'){$('#vhdResult').textContent='Dysk VHD utworzony i zweryfikowany.';vhdLine(r.file);vhdLine('SHA-256 danych: '+r.payloadSha256);vhdLine('SHA-256 pliku VHD: '+r.sha256);if(r.manifest)vhdLine(r.manifest);for(const w of r.warnings||[])vhdLine(w);}
+      else if(r.status==='no-file')$('#vhdResult').textContent='Anulowano wybór pliku.';
+      else{$('#vhdResult').textContent=r.status==='cancelled'?'Tworzenie VHD przerwane.':'Nie ukończono VHD.';if(r.partial)vhdLine('Niepełny plik: '+r.partial);if(r.uncertainFile)vhdLine('Nie używaj pliku bez ponownej weryfikacji: '+r.uncertainFile);if(r.error)vhdLine(r.error);}
+    }catch(e){$('#vhdResult').textContent=clean(e);}
+    finally{vhdRunning=false;$('#vhdStart').disabled=false;$('#vhdClose').disabled=false;$('#vhdCancel').hidden=true;}
+  };
+  $('#vhdCancel').onclick=async()=>{$('#vhdCancel').disabled=true;try{await window.paker.cancelVhd();}catch(e){$('#vhdResult').textContent=clean(e);}};
+  $('#vhdClose').onclick=()=>$('#vhdDialog').close();$('#vhdDialog').addEventListener('cancel',e=>{if(vhdRunning)e.preventDefault();});
   async function checkTable() {
     const d = data.disks[disk];
     $('#checkClose').disabled = true;

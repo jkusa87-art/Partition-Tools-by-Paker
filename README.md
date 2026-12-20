@@ -54,6 +54,13 @@ Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obsz
 - Podgląd HEX do 512 bajtów od wybranego offsetu w obrębie obrazu, w trybie wyłącznie do odczytu. Nie jest edytorem sektorów; nie montuje partycji i nie odzyskuje plików.
 - Testy na plikach RAW MBR/GPT (512 i 4096 B), błędy sumy, zmieniony raport, uszkodzone granice, przerwanie i brak zapisu; test obrazu faktycznie wyeksportowanego z wirtualnego dysku Windows.
 
+## Przywracanie obrazu RAW do nowego VHD (0.3.17)
+- Przycisk **RAW → VHD…** tworzy nowy, stałorozmiarowy dysk wirtualny `.vhd` z ukończonego `.img` i poprawnego raportu SHA-256 Paker. Obsługiwane obrazy od 3 MiB do 2040 GiB z sektorem 512 B; 4Kn i VHDX wymagają innej implementacji.
+- Format [Microsoft VHD](https://www.microsoft.com/en-us/download/details.aspx?id=23850) zachowuje wszystkie sektory; na końcu dopisywana jest stopka formatu. Suma danych dokładnie odpowiada źródłowemu RAW, a ponowny odczyt weryfikuje zawartość i stopkę. Raport JSON przechowuje SHA-256 danych oraz całego pliku VHD. Raport nie jest podpisany kryptograficznie.
+- Cel to nowy plik na lokalnym podstawowym NTFS z wystarczającą ilością miejsca. Brak nadpisywania; przerwane kopie pozostają `.partial`. Nie ma surowych zapisów na fizyczne dyski ani automatycznego montowania. Weryfikacja przed publikacją obejmuje tożsamość docelowego woluminu, pliku RAW i raportu; nie jest ochroną przed dowolną złośliwą manipulacją innymi procesami.
+- Można dołączyć VHD ręcznie w Windows w trybie [tylko do odczytu](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/attach-vdisk). Oryginał i VHD mają te same identyfikatory tablicy/partycji; przed dołączeniem kopii najlepiej odłączyć oryginał. Nie gwarantujemy rozruchu Windows z VHD. Obraz może zawierać prywatne lub usunięte dane.
+- Testy obejmują stopkę VHD, pełne porównanie SHA-256, przerwanie, kolizję nazw, błędne raporty, nieobsługiwaną geometrię, zmianę pliku oraz dołączenie powstałego VHD w Windows wyłącznie do odczytu na izolowanych dyskach wirtualnych.
+
 ## Plan funkcjonalny – narzędzie serwisowe klasy DiskGenius
 - P0: menu, obsługa błędów, bezpieczna identyfikacja dysków, VHD i testy interfejsu.
 - P1: przesuwanie, dzielenie i łączenie partycji, zmiana rozmiaru z wolnym miejscem przed partycją, tryb offline/WinPE; klonowanie dysków i partycji oraz migracja Windows; obrazy i weryfikacja kopii.

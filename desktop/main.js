@@ -8,10 +8,11 @@ const { createQueue } = require('./lib/queue');
 const { createJournal } = require('./lib/journal');
 const convert = require('./lib/convert');
 const imageReader = require('./lib/image-reader');
+const fixedVhd = require('./lib/fixed-vhd');
 
 const journalPath = () => path.join(app.getPath('userData'), 'operations.jsonl');
 const queue = createQueue({ read: disks.listDisks, execute: disks.execute, journal: createJournal(journalPath) });
-let restoring = false, inspecting = false, scanController = null, imageController = null, readerController = null, selectedImage = null;
+let restoring = false, inspecting = false, scanController = null, imageController = null, readerController = null, selectedImage = null, vhdController = null;
 function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywracanie lub diagnostyka dysku.'); }
 function diagnosticGuard() { noRestore(); if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.'); }
 
@@ -93,6 +94,20 @@ ipcMain.handle('image:hex',async (_e,offset)=>{
   catch(e){selectedImage=null;throw e;}finally{inspecting=false;}
 });
 ipcMain.handle('image:inspect-close',()=>{noRestore();selectedImage=null;});
+ipcMain.handle('image:vhd',async()=>{
+  readerGuard();inspecting=true;vhdController=new AbortController();
+  try{
+    const pick=await dialog.showOpenDialog(win,{title:'Wybierz obraz RAW z raportem SHA-256',properties:['openFile'],filters:[{name:'Obraz sektorowy',extensions:['img']}]});
+    if(pick.canceled||!pick.filePaths[0])return {status:'no-file'};
+    if(vhdController.signal.aborted)return {status:'cancelled'};
+    const source=pick.filePaths[0],expected=await fixedVhd.prepareSource(source);
+    const save=await dialog.showSaveDialog(win,{title:'Zapisz nowy dysk VHD',defaultPath:path.join(app.getPath('documents'),path.parse(source).name+'.vhd'),filters:[{name:'Wirtualny dysk twardy',extensions:['vhd']}]});
+    if(save.canceled||!save.filePath)return {status:'no-file'};
+    return await disks.convertToVhd(source,save.filePath,expected,vhdController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('vhd:progress',p);});
+  }finally{vhdController=null;inspecting=false;}
+});
+ipcMain.handle('vhd:cancel',()=>{vhdController?.abort();});
+
 ipcMain.handle('volume:browse', async (_e,target) => {
   diagnosticGuard(); inspecting=true;
   try { const folder=await disks.browseVolume(target); const error=await shell.openPath(folder); if(error) throw new Error(error); return true; }
