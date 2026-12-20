@@ -6,7 +6,19 @@ on:
 permissions:
   contents: write
 jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/context-ui-test.py
   windows:
+    needs: ui
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,3 +55,4 @@ jobs:
           gh release view "v$v" *> $null
           if ($LASTEXITCODE -eq 0) { Write-Host "v$v już jest"; exit 0 }
           gh release create "v$v" PartitionTools-Windows.exe --target $env:GITHUB_SHA --title "Partition Tools by Paker $v" --notes-file RELEASE.md
+

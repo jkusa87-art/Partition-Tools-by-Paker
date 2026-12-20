@@ -54,6 +54,13 @@ const diskpart = (lines) => {
   fs.writeFileSync('T:\\proba.bin', data);
   const same = (l) => assert.ok(fs.readFileSync(`${l}:\\proba.bin`).equals(data), 'plik uszkodzony');
 
+  console.log('zmiana etykiety, zachowanie danych i weryfikacja tablicy');
+  await apply(SIZES[0], [{ type: 'label', offset: start, label: 'Dane testowe' }]);
+  assert.strictEqual(byLetter('T').volume.label, 'Dane testowe'); same('T');
+  const gd = testDisk(SIZES[0]);
+  const inspected = await disks.checkTable({disk:gd.number, serial:gd.serial,uniqueId:gd.uniqueId,size:gd.size});
+  assert.strictEqual(inspected.style, 'GPT'); same('T');
+
   console.log('zmniejszanie i powiększanie');
   await apply(SIZES[0], [{ type: 'resize', offset: start, newSize: 300 * M }]);
   assert.ok(Math.abs(byLetter('T').size - 300 * M) <= 2 * M); same('T');
@@ -132,3 +139,4 @@ const diskpart = (lines) => {
 })().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => {
   files.forEach((f) => { try { diskpart([`select vdisk file="${f}"`, 'detach vdisk']); fs.unlinkSync(f); } catch { /* sprzątanie */ } });
 });
+

@@ -33,8 +33,15 @@ między weryfikacją i zapisem. Nie odłączaj dysków w trakcie pracy. Testy
 kolejki używają wyłącznie symulowanych dysków; test VHD uruchamiaj na
 wydzielonym środowisku testowym.
 
-## Plan
-0.4: przesuwanie partycji.
+## Menu kontekstowe (0.3.13)
+Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obszar. Menu otwiera operacje właściwe dla wskazanego obiektu; przyciski niedostępne pokazują powód blokady. Skrót Shift+F10 / klawisz menu, strzałki i Escape działają z klawiatury. Zmiana etykiety nie formatuje woluminu. Sprawdzenie tablicy odczytuje podstawową MBR/GPT, porównuje granice z Windows i sprawdza sumy kontrolne podstawowej GPT. Nie sprawdza systemu plików, sektorów danych ani zapasowego nagłówka GPT i niczego nie naprawia.
+
+## Plan funkcjonalny – narzędzie serwisowe klasy DiskGenius
+- P0: menu, obsługa błędów, bezpieczna identyfikacja dysków, VHD i testy interfejsu.
+- P1: przesuwanie, dzielenie i łączenie partycji, zmiana rozmiaru z wolnym miejscem przed partycją, tryb offline/WinPE; klonowanie dysków i partycji oraz migracja Windows; obrazy i weryfikacja kopii.
+- P2: odzyskiwanie skasowanych plików/partycji na inny nośnik, skan tylko do odczytu, podgląd danych, obsługa EXT2/3/4, APFS/HFS+ (zależnie od biblioteki i licencji), SMART, NVMe, test powierzchni i raport.
+- P3: kontrolowana naprawa systemu plików/tablicy, tworzenie pendrive serwisowego, bezpieczne usuwanie danych z uwzględnieniem ograniczeń SSD; asystent AI do oceny ryzyka i diagnozy, bez autonomicznych zapisów.
+Żadna z tych zaawansowanych funkcji nie jest oznaczona jako dostępna przed implementacją i testami. Nie wykonuj operacji na ważnych dyskach bez sprawdzonej kopii. Konwersja ma ograniczenia i może zmienić identyfikatory dysku/partycji; nie stanowi gwarancji rozruchu.
 
 ## Rozwój
 ```
@@ -44,3 +51,4 @@ cd desktop && npm install && npm test && npm start
 ## Standard
 
 Program trzyma się [standardu programów Paker](https://jkusa87-art.github.io/STANDARD.md): instalator, ikona i animacja, 14 języków, motyw, pasek banerowy.
+

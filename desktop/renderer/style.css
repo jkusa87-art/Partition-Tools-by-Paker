@@ -66,3 +66,20 @@ dialog input[type=text], dialog input[type=number], dialog select { font: inheri
 
 header select{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:6px;padding:6px 8px;font:inherit}
 header select option{color:#000}
+
+
+/* Menu kontekstowe: ta sama paleta i te same akcje co pasek narzędzi. */
+#contextMenu { position: fixed; z-index: 3000; min-width: 220px; width: max-content; max-width: min(360px, calc(100vw - 8px)); max-height: calc(100vh - 8px); overflow: auto; padding: 5px; background: #fff; color: var(--ink); border: 1px solid #b0bec5; border-radius: 9px; box-shadow: 0 8px 26px #0004; }
+#contextMenu .context-title { font-weight: 600; padding: 8px 10px; border-bottom: 1px solid #b0bec5; overflow-wrap: anywhere; }
+#contextMenu button { width: 100%; display: block; text-align: left; background: transparent; padding: 8px 10px; border-radius: 5px; }
+#contextMenu button:not(:disabled):hover, #contextMenu button:focus-visible { background: #dceef6; outline: 1px solid var(--teal-dark); }
+#contextMenu button small { display: block; font-size: 11px; white-space: normal; color: var(--muted); }
+#contextMenu .danger { color: #b71c1c; }
+:root[data-theme="dark"] #contextMenu { background: #222a2e; border-color: #455a64; }
+:root[data-theme="dark"] #contextMenu button:not(:disabled):hover, :root[data-theme="dark"] #contextMenu button:focus-visible { background: #37474f; }
+:root[data-theme="dark"] #contextMenu .danger { color: #ff9a9a; }
+:root[data-theme="dark"] .seg:not(.free) { background: #273238; }
+:root[data-theme="dark"] tbody tr.sel { background: #164a46; }
+:root[data-theme="dark"] .kv b { color: var(--ink); }
+.bar { overflow-x: auto; }
+#checkOut { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -8,7 +8,8 @@
     while (v >= 1024 && i < 4) { v /= 1024; i++; }
     return `${v.toFixed(i < 2 ? 0 : 2).replace('.', ',')} ${u[i]}`;
   };
-  let data = null, disk = 0, seg = 0;
+  let data = null, disk = 0, seg = 0, loading = false, adding = false;
+  let contextTarget = null;
   const MiB = 1024 * 1024;
   const clean = (e) => String(e.message || e).replace(/^Error invoking remote method '[^']+': Error: /, '');
 
@@ -20,9 +21,9 @@
   function renderMaps() {
     $('#maps').innerHTML = data.disks.map((d, di) => `
       <div class="map${di === disk ? ' sel' : ''}">
-        <div class="info" data-d="${di}" data-s="0"><b>Dysk ${d.number} · ${fb(d.size)}</b><div class="m" title="${esc(d.model)}">${esc(d.model)}</div>${esc(d.style)} · ${esc(d.bus)}${d.offline ? ' · offline' : ''}</div>
+        <div class="info" tabindex="0" role="button" aria-haspopup="menu" data-d="${di}" data-s="0" data-target="disk"><b>Dysk ${d.number} · ${fb(d.size)}</b><div class="m" title="${esc(d.model)}">${esc(d.model)}</div>${esc(d.style)} · ${esc(d.bus)}${d.offline ? ' · offline' : ''}</div>
         <div class="bar">${d.segments.map((s, si) => `
-          <button class="seg${s.pending ? ' pending' : ''} k-${s.free ? 'free free' : s.kind}${di === disk && si === seg ? ' sel' : ''}" data-d="${di}" data-s="${si}" title="${esc(name(s))} · ${fb(s.size)}">
+          <button class="seg${s.pending ? ' pending' : ''} k-${s.free ? 'free free' : s.kind}${di === disk && si === seg ? ' sel' : ''}" aria-haspopup="menu" data-d="${di}" data-s="${si}" title="${esc(name(s))} · ${fb(s.size)}">
             ${usedOf(s) != null ? `<i data-w="${Math.round((usedOf(s) / s.volume.size) * 100)}"></i>` : ''}<span>${esc(name(s))}</span><span>${fb(s.size)}</span>
           </button>`).join('')}</div>
       </div>`).join('');
@@ -37,16 +38,17 @@
     $('#diskTitle').textContent = `Partycje na dysku ${d.number}`;
     $('#notes').innerHTML = d.notes.map((n) => `<div class="hint">${esc(n)}</div>`).join('');
     $('#table').innerHTML = `<thead><tr><th>Partycja</th><th>System plików</th><th>Typ</th><th class="num">Rozmiar</th><th class="num">Zajęte</th><th class="num">Wolne</th></tr></thead><tbody>${d.segments.map((x, i) => `
-      <tr class="${i === seg ? 'sel' : ''}" data-d="${disk}" data-s="${i}"><td><i class="dot k-${x.free ? 'free' : x.kind}"></i>${esc(name(x))}</td><td>${esc(fsName(x))}</td><td>${esc(x.free ? '' : x.typeName)}${x.logical ? ' (logiczna)' : ''}</td>
+      <tr tabindex="0" aria-haspopup="menu" class="${i === seg ? 'sel' : ''}" data-d="${disk}" data-s="${i}"><td><i class="dot k-${x.free ? 'free' : x.kind}"></i>${esc(name(x))}</td><td>${esc(fsName(x))}</td><td>${esc(x.free ? '' : x.typeName)}${x.logical ? ' (logiczna)' : ''}</td>
       <td class="num">${fb(x.size)}</td><td class="num">${usedOf(x) != null ? fb(usedOf(x)) : '—'}</td><td class="num">${x.volume && x.volume.size ? fb(x.volume.free) : x.free ? fb(x.size) : '—'}</td></tr>`).join('')}</tbody>`;
-    if (!s) { $('#part').innerHTML = ''; $('#partTitle').textContent = 'Brak partycji'; return; }
+    if (!s) { $('#part').innerHTML = ''; $('#partTitle').textContent = 'Brak partycji'; } else {
     $('#partTitle').textContent = name(s);
     const flags = s.free ? '' : [s.boot && 'rozruchowa (Windows)', s.system && 'systemowa', s.active && 'aktywna', s.hidden && 'ukryta'].filter(Boolean).join(', ');
     $('#part').innerHTML = (s.hint ? `<div class="hint">${esc(s.hint)}</div>` : '') +
       (!s.free && !s.pending && s.volume && s.volume.fs === 'NTFS' ? '<button id="btnSize">Sprawdź, ile da się zmniejszyć</button><div id="sizeOut" class="note"></div>' : '') +
       kv([['Rozmiar', fb(s.size)], ['System plików', fsName(s)], ['Typ', s.typeName], ['Numer', s.number], ['Flagi', flags],
-        ['BitLocker', s.bitlocker === 'On' ? 'włączony' : s.bitlocker === 'Off' ? 'wyłączony' : null], ['Klaster', s.volume && s.volume.cluster ? fb(s.volume.cluster) : null],
+        ['Stan woluminu wg Windows', s.volume && s.volume.health], ['BitLocker', s.bitlocker === 'On' ? 'włączony' : s.bitlocker === 'Off' ? 'wyłączony' : null], ['Klaster', s.volume && s.volume.cluster ? fb(s.volume.cluster) : null],
         ['Początek (bajt)', s.offset], ['Rozmiar (bajty)', s.size], ['Wyrównanie 4K', s.free ? null : s.offset % 4096 === 0 ? 'tak' : 'NIE'], ['GUID', s.guid]]);
+    }
     $('#disk').innerHTML = kv([['Model', d.model], ['Numer seryjny', d.serial], ['Pojemność', fb(d.size)], ['Tablica partycji', d.style], ['Złącze', d.bus], ['Stan wg Windows', d.health === 'Healthy' ? 'dobry' : d.health],
       ['Sektor logiczny / fizyczny', d.sector ? `${d.sector} / ${d.physicalSector} B` : null], ['Dysk systemowy', d.system || d.boot ? 'tak' : 'nie']]);
   }
@@ -56,21 +58,76 @@
     $('#queue').hidden = !data.ops.length;
     $('#qList').innerHTML = data.ops.map((o) => `<li class="${o.destructive ? 'danger' : ''}">${esc(o.text)}</li>`).join('');
   }
-  const ACTIONS = { resize: 'Zmień rozmiar', format: 'Formatuj', letter: 'Litera dysku', delete: 'Usuń' };
-  function renderActions() {
+  const ACTIONS = { resize: 'Zmień rozmiar', label: 'Zmień etykietę', letter: 'Litera dysku', format: 'Formatuj', delete: 'Usuń' };
+  function actionsFor(kind) {
+    if (!data || !data.disks[disk]) return [];
     const d = data.disks[disk], s = d.segments[seg];
-    let html = '';
-    if (d.style === 'RAW') html = '<button data-act="init">Zainicjuj dysk</button>';
-    else if (s && s.free) html = '<button data-act="create">Utwórz partycję</button>';
-    else if (s) html = Object.entries(ACTIONS).map(([a, t]) => {
-      const lock = s.locks[a];
-      return `<button data-act="${a}" class="${a === 'delete' ? 'danger' : ''}" ${lock ? `disabled title="${esc(lock)}"` : ''}>${t}</button>`;
-    }).join('');
-    const to = d.style === 'MBR' ? 'GPT' : 'MBR';
-    if (d.style !== 'RAW' && !((d.boot || d.system) && to === 'MBR')) html += `<button data-act="convert">Konwertuj dysk na ${to}</button>`;
-    $('#actions').innerHTML = html;
+    const disabled = data.stale ? 'Odśwież listę dysków.' : loading ? 'Odczytuję dyski…' : null;
+    const item = (id, label, lock) => ({ id, label, lock: disabled || lock, danger: id === 'delete' || id === 'format' });
+    const diskActions = [];
+    if (d.style === 'RAW') diskActions.push(item('init', 'Zainicjuj dysk', d.locks?.init));
+    else if (['GPT', 'MBR'].includes(d.style)) {
+      const to = d.style === 'MBR' ? 'GPT' : 'MBR';
+      diskActions.push(item('convert', `Konwertuj dysk na ${to}`, d.locks?.convert || ((d.boot || d.system) && to === 'MBR' ? 'Dysku systemowego nie można konwertować na MBR.' : null)));
+      diskActions.push(item('tablecheck', 'Sprawdź tablicę partycji', data.ops.length ? 'Najpierw zastosuj lub wyczyść pozostałe.' : d.offline ? 'Dysk jest offline.' : data.errors?.length ? 'Odczyt dysków jest niekompletny. Odśwież listę.' : null));
+    }
+    if (kind === 'disk') return diskActions;
+    const partitionActions = [];
+    if (d.style === 'RAW') return diskActions;
+    if (s?.free) partitionActions.push(item('create', 'Utwórz partycję', s.locks?.create));
+    else if (s) for (const [id, label] of Object.entries(ACTIONS)) partitionActions.push(item(id, label, s.locks?.[id]));
+    if (s && !s.free && !s.pending && s.volume?.fs === 'NTFS') partitionActions.push(item('sizecheck', 'Sprawdź, ile da się zmniejszyć', null));
+    return kind === 'toolbar' ? [...partitionActions, ...diskActions] : partitionActions;
   }
-  function show() { renderMaps(); renderDetails(); renderActions(); renderQueue(); }
+  function actionButtons(items, menu = false) {
+    return items.map(({ id, label, lock, danger }) => `<button type="button" ${menu ? 'role="menuitem" tabindex="-1"' : ''} data-act="${id}" class="${danger ? 'danger' : ''}" ${lock ? `disabled title="${esc(lock)}"` : ''}>${esc(label)}${menu && lock ? `<small>${esc(lock)}</small>` : ''}</button>`).join('');
+  }
+  function renderActions() { $('#actions').innerHTML = actionButtons(actionsFor('toolbar')); }
+  function hideContext(restoreFocus = false) {
+    const menu = $('#contextMenu');
+    if (menu.hidden) return;
+    menu.hidden = true;
+    if (restoreFocus && contextTarget) document.querySelector(`[data-d="${contextTarget.d}"][data-s="${contextTarget.s}"]${contextTarget.kind === 'disk' ? '[data-target="disk"]' : ':not([data-target="disk"])'}`)?.focus();
+    contextTarget = null;
+  }
+  function show() { hideContext(); renderMaps(); renderDetails(); renderActions(); renderQueue(); }
+  function showContext(target, x, y) {
+    if (!data || loading || document.querySelector('dialog[open]')) return;
+    const d = Number(target.dataset.d), s = Number(target.dataset.s), kind = target.dataset.target === 'disk' ? 'disk' : 'partition';
+    if (!data.disks[d] || (kind === 'partition' && !data.disks[d].segments[s])) return;
+    disk = d; seg = s; show();
+    contextTarget = { d, s, kind };
+    const menu = $('#contextMenu');
+    const title = kind === 'disk' ? `Dysk ${data.disks[d].number}` : name(data.disks[d].segments[s]);
+    const items = actionsFor(kind);
+    menu.innerHTML = `<div class="context-title">${esc(title)}</div>` + actionButtons(items, true) + (kind === 'disk' ? '<button type="button" role="menuitem" tabindex="-1" data-menu="report">Zapisz raport</button>' : '') + '<button type="button" role="menuitem" tabindex="-1" data-menu="details">Szczegóły</button>';
+    menu.hidden = false;
+    menu.style.left = '0px'; menu.style.top = '0px';
+    menu.style.left = `${Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
+    menu.querySelector('button:not(:disabled)')?.focus();
+  }
+  document.addEventListener('contextmenu', e => {
+    const target = e.target.closest('[data-d][data-s]');
+    if (target) { e.preventDefault(); showContext(target, e.clientX, e.clientY); }
+    else hideContext();
+  });
+  document.addEventListener('keydown', e => {
+    const menu = $('#contextMenu');
+    if (!menu.hidden) {
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); hideContext(true); return; }
+      if (['ArrowDown','ArrowUp','Home','End'].includes(e.key)) {
+        e.preventDefault(); const items = [...menu.querySelectorAll('button:not(:disabled)')];
+        const i = items.indexOf(document.activeElement);
+        items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+      }
+      return;
+    }
+    const target = e.target.closest('[data-d][data-s]');
+    if (target && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) { e.preventDefault(); const r = target.getBoundingClientRect(); showContext(target, r.left, r.bottom); }
+  });
+  window.addEventListener('resize', () => hideContext());
+  $('main').addEventListener('scroll', () => hideContext());
 
   const fsSelect = () => '<label>System plików: <select id="fFs"><option>NTFS</option><option>exFAT</option><option>FAT32</option></select></label><label>Etykieta: <input type="text" id="fLabel" maxlength="32"></label>';
   const letters = (first) => `<label>Litera: <select id="fLetter">${first}${'DEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter((l) => !data.used.includes(l)).map((l) => `<option>${l}</option>`).join('')}</select></label>`;
@@ -82,7 +139,7 @@
     let title, body;
     if (a === 'init') { title = `Zainicjuj dysk ${d.number}`; body = '<label>Tablica partycji: <select id="fStyle"><option>GPT</option><option>MBR</option></select></label>'; }
     if (a === 'create') {
-      const max = Math.floor((Math.min(s.offset + s.size, d.size - MiB) - Math.ceil(s.offset / MiB) * MiB) / MiB);
+      const max = Math.floor((Math.min(s.offset + s.size, d.size - MiB) - Math.max(MiB, Math.ceil(s.offset / MiB) * MiB)) / MiB);
       title = 'Nowa partycja'; body = sizeInput('Rozmiar', max, max) + fsSelect() + letters('<option value="">bez litery</option>');
     }
     if (a === 'resize') {
@@ -90,10 +147,9 @@
       const max = Math.floor((next && next.free ? Math.min(next.offset + next.size, d.size - MiB) - s.offset : s.size) / MiB);
       title = `Zmień rozmiar: ${name(s)}`;
       body = sizeInput('Nowy rozmiar', Math.floor(s.size / MiB), max) + '<p class="note">Powiększyć można tylko o wolne miejsce leżące zaraz za partycją.</p><p class="note" id="fMin"></p>';
-      if (!s.pending && s.volume && s.volume.fs === 'NTFS') {
-        window.paker.supportedSize({ disk: d.number, partition: s.number }).then((r) => { const el = $('#fMin'); if (el) el.textContent = `Windows pozwala zmniejszyć najwyżej do ${Math.ceil(r.min / MiB)} MB.`; }).catch(() => {});
-      }
+
     }
+    if (a === 'label') { title = `Zmień etykietę: ${name(s)}`; body = `<label>Etykieta: <input type="text" id="fLabel" maxlength="${s.volume.fs === 'NTFS' ? 32 : 11}" value="${esc(s.volume.label || '')}"></label>`; }
     if (a === 'format') { title = `Formatuj: ${name(s)}`; body = fsSelect() + '<div class="hint">Wszystkie pliki na tej partycji zostaną skasowane.</div>'; }
     if (a === 'letter') { title = `Litera: ${name(s)}`; body = letters(s.letter ? '<option value="">usuń literę</option>' : '') + '<p class="note">Programy zainstalowane na tej partycji mogą przestać działać po zmianie litery.</p>'; }
     if (a === 'delete') { title = `Usunąć ${name(s)} (${fb(s.size)})?`; body = '<div class="hint">Wszystkie pliki na tej partycji zostaną skasowane.</div>'; }
@@ -109,27 +165,34 @@
     $('#opTitle').textContent = title; $('#opBody').innerHTML = body; $('#opErr').textContent = '';
     $('#opOk').disabled = a === 'convert';
     $('#opd').showModal();
+    if (a === 'resize' && !s.pending && s.volume?.fs === 'NTFS') {
+      const ticket = ++checking;
+      window.paker.supportedSize({ disk: d.number, partition: s.number }).then(r => { if (ticket === checking && $('#opd').open && act === 'resize') { $('#fMin').textContent = `Windows pozwala zmniejszyć najwyżej do ${Math.ceil(r.min / MiB)} MB.`; $('#fSize').min = Math.ceil(r.min / MiB); } }).catch(e => { if (ticket === checking && $('#opd').open) $('#fMin').textContent = clean(e); });
+    }
     if (a === 'convert') {
       const ticket = ++checking;
       window.paker.checkConvert({ type: 'convert', disk: d.number, style: d.style === 'MBR' ? 'GPT' : 'MBR' })
-        .then(() => { if (ticket === checking && act === 'convert') { $('#fCheck').textContent = 'Dysk się nadaje.'; $('#opOk').disabled = false; } })
-        .catch((e) => { if (ticket === checking && act === 'convert') { $('#fCheck').textContent = ''; $('#opErr').textContent = clean(e); } });
+        .then(() => { if (ticket === checking && $('#opd').open && act === 'convert') { $('#fCheck').textContent = 'Dysk się nadaje.'; $('#opOk').disabled = false; } })
+        .catch((e) => { if (ticket === checking && $('#opd').open && act === 'convert') { $('#fCheck').textContent = ''; $('#opErr').textContent = clean(e); } });
     }
   }
   let checking = 0;
   async function addOp() {
+    if (adding) return;
     const d = data.disks[disk], s = d.segments[seg], val = (id) => ($(id) ? $(id).value : undefined);
     const op = { type: act, disk: d.number, offset: s && s.offset, fs: val('#fFs'), label: val('#fLabel'), letter: val('#fLetter'), style: val('#fStyle') };
     if (act === 'convert') op.style = d.style === 'MBR' ? 'GPT' : 'MBR';
-    if (act === 'create') { op.offset = Math.ceil(s.offset / MiB) * MiB; op.size = Math.round(Number(val('#fSize'))) * MiB; }
+    if (act === 'create') { op.offset = Math.max(MiB, Math.ceil(s.offset / MiB) * MiB); op.size = Math.round(Number(val('#fSize'))) * MiB; }
     if (act === 'resize') op.newSize = Math.round(Number(val('#fSize'))) * MiB;
+    adding = true; $('#opOk').disabled = $('#opCancel').disabled = true;
     try {
       data = await window.paker.queueAdd(op);
       seg = Math.min(seg, data.disks[disk].segments.length - 1);
       $('#opd').close(); show();
     } catch (e) { $('#opErr').textContent = clean(e); }
+    finally { adding = false; $('#opOk').disabled = $('#opCancel').disabled = false; }
   }
-  async function queueCall(fn) { data = await fn(); seg = Math.min(seg, data.disks[disk].segments.length - 1); show(); }
+  async function queueCall(fn) { try { data = await fn(); seg = Math.max(0, Math.min(seg, data.disks[disk].segments.length - 1)); show(); } catch (e) { $('#status').hidden = false; $('#status').textContent = clean(e); } }
   function openRun() {
     $('#runList').innerHTML = $('#qList').innerHTML;
     $('#runWarn').hidden = !data.ops.some((o) => o.destructive);
@@ -153,7 +216,8 @@
   }
 
   async function load() {
-    $('#btnRefresh').disabled = true;
+    if (loading) return; loading = true; hideContext();
+    $('#btnRefresh').disabled = true; $('#actions').innerHTML = ''; $('#details').hidden = true; $('#maps').innerHTML = ''; $('#queue').hidden = true;
     $('#status').hidden = false; $('#status').textContent = 'Odczytuję dyski…';
     try {
       data = await window.paker.listDisks();
@@ -162,19 +226,32 @@
       const boot = data.disks[disk].segments.findIndex((s) => s.boot);
       seg = Math.max(0, boot);
       $('#status').hidden = true;
-      show();
+      loading = false; show();
     } catch (e) {
       data = null; $('#maps').innerHTML = ''; $('#details').hidden = true;
       $('#status').textContent = 'Nie udało się odczytać dysków: ' + String(e.message || e).replace(/^Error invoking remote method '[^']+': Error: /, '');
     }
-    $('#btnRefresh').disabled = false;
+    loading = false; $('#btnRefresh').disabled = false;
   }
 
   document.addEventListener('click', async (e) => {
+    const choice = e.target.closest('[data-menu]');
+    if (choice) { const mode = contextTarget?.kind; hideContext(); if (choice.dataset.menu === 'report') await window.paker.saveReport(); else $(mode === 'disk' ? '#disk' : '#part').scrollIntoView({ block: 'nearest' }); return; }
+    if (!e.target.closest('#contextMenu')) hideContext();
+    if (loading || !data) return;
     const t = e.target.closest('[data-d][data-s]');
     if (t) { disk = Number(t.dataset.d); seg = Number(t.dataset.s); show(); return; }
     const a = e.target.closest('[data-act]');
-    if (a) { openOp(a.dataset.act); return; }
+    if (a) {
+      const kind = contextTarget?.kind || 'toolbar';
+      const allowed = actionsFor(kind).find(x => x.id === a.dataset.act && !x.lock);
+      hideContext();
+      if (!allowed || a.disabled) return;
+      if (allowed.id === 'sizecheck') { $('#btnSize')?.scrollIntoView({ block: 'nearest' }); $('#btnSize')?.click(); }
+      else if (allowed.id === 'tablecheck') await checkTable();
+      else openOp(allowed.id);
+      return;
+    }
     if (e.target.id === 'btnSize') {
       const d = data.disks[disk], s = d.segments[seg], out = $('#sizeOut'), btn = e.target;
       btn.disabled = true; out.textContent = 'Windows analizuje wolumin, to może potrwać…';
@@ -185,7 +262,20 @@
       btn.disabled = false;
     }
   });
-  $('#btnRefresh').onclick = load;
+  async function checkTable() {
+    const d = data.disks[disk];
+    $('#checkClose').disabled = true;
+    $('#checkTitle').textContent = `Dysk ${d.number}: ${d.style}`;
+    $('#checkOut').textContent = 'Odczytuję tablicę partycji…'; $('#checkDialog').showModal();
+    try { const r = await window.paker.checkTable({ disk: d.number, serial: d.serial, uniqueId: d.uniqueId, size: d.size }); $('#checkOut').textContent = r.message; }
+    catch (e) { $('#checkOut').textContent = clean(e); }
+    finally { $('#checkClose').disabled = false; }
+  }
+  $('#checkDialog').addEventListener('cancel', e => { if ($('#checkClose').disabled) e.preventDefault(); });
+  $('#checkClose').onclick = () => $('#checkDialog').close();
+  $('#opd').addEventListener('close', () => { checking++; act = null; });
+  $('#opd').addEventListener('cancel', e => { if (adding) e.preventDefault(); });
+  $('#btnRefresh').onclick = () => { if (!data?.ops.length || window.confirm('Odświeżenie wyczyści oczekujące operacje. Kontynuować?')) load(); };
   $('#opOk').onclick = addOp;
   $('#opCancel').onclick = () => $('#opd').close();
   $('#qUndo').onclick = () => queueCall(window.paker.queueUndo);
@@ -209,3 +299,4 @@
   $('#fbSend').onclick = async () => { await window.paker.feedbackSend({ kind: $('#fbKind').value, text: $('#fbText').value, withShot: $('#fbShot').checked, withInfo: $('#fbInfo').checked }); $('#fb').close(); };
   load();
 })();
+

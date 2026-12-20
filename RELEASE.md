@@ -1,3 +1,14 @@
+## 0.3.13 – menu kontekstowe i diagnostyka
+
+- Prawy przycisk na mapie dysków, w tabeli, na dysku i na wolnym miejscu; menu klawiaturowe Shift+F10, obsługa jasnego i ciemnego motywu.
+- Zmiana etykiety istniejącego woluminu bez formatowania, z kolejką i potwierdzaniem wyniku.
+- Sprawdzanie podstawowej tablicy partycji MBR/GPT i porównanie granic z Windows (tylko odczyt, nie test powierzchni ani pełna naprawa).
+- Blokady zapisu w menu dla dysków offline, tylko do odczytu, bez unikalnej tożsamości i chronionych partycji; poprawka tworzenia pierwszej partycji i zapytań o rozmiar.
+- Testy regresji kolejki, walidacji etykiet, odczytu tablic, interfejsu i wirtualnego dysku.
+- To nie jest jeszcze pełny odpowiednik DiskGenius. Przesuwanie, klonowanie, odzyskiwanie danych i SMART pozostają w planie.
+
+**Przed zmianami na dyskach zrób kopię ważnych danych.**
+
 ## 0.3.12 – bezpieczeństwo operacji dyskowych
 
 - Trwały dziennik kolejki z informacją o wykonanych, przerwanych i niepewnych operacjach.
@@ -17,4 +28,5 @@
 
 **Te operacje zmieniają dyski. Przed użyciem miej kopię ważnych danych.** Konwersja dysków to nowość: zacznij od dysku, którego danych nie szkoda. Przesuwania partycji jeszcze nie ma.
 
-Instalator nie jest podpisany: jeśli SmartScreen go zatrzyma, wybierz „Więcej informacji” → „Uruchom mimo to”.
+Instalator nie jest podpisany cyfrowo; sprawdź źródło i ostrzeżenia Windows przed instalacją.
+
