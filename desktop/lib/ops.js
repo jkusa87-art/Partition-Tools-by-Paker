@@ -12,11 +12,17 @@ const DESTRUCTIVE = new Set(['delete', 'format', 'init', 'convert']);
 const fail = (m) => { throw new Error(m); };
 const int = (x) => (Number.isSafeInteger(x) && x >= 0 ? x : fail('Nieprawidłowa liczba.'));
 
-function checkFs(fs, label, size) {
-  const f = FS[fs] || fail('Nieobsługiwany system plików.');
+function checkLabel(fs, label) {
+  const f = (Object.hasOwn(FS, fs) && FS[fs]) || fail('Nieobsługiwany system plików.');
   const l = String(label || '').trim();
   if (l.length > f.label) fail(`Etykieta ${fs} może mieć najwyżej ${f.label} znaków.`);
   if (!/^[\p{L}\p{N} _.()-]*$/u.test(l)) fail('W etykiecie dozwolone są litery, cyfry, spacje oraz _ . - ( ).');
+  return l;
+}
+
+function checkFs(fs, label, size) {
+  const l = checkLabel(fs, label);
+  const f = FS[fs];
   if (size < f.min) fail(`Partycja ${fs} musi mieć co najmniej ${fmtBytes(f.min)}.`);
   if (f.max && size > f.max) fail(`Windows formatuje FAT32 tylko do ${fmtBytes(f.max)}.`);
   return l;
@@ -39,6 +45,8 @@ function checkLetter(snap, letter) {
 function lockReason(part, action) {
   const seg = part.kind ? part : null;
   if (PROTECTED_KINDS.has(seg && seg.kind)) return 'To partycja potrzebna Windows (EFI, MSR, odzyskiwanie lub dysk dynamiczny) – program jej nie zmienia.';
+  if (part.bitlocker === 'On') return 'BitLocker: partycja jest chroniona. Zmiany zablokowane.';
+  if (action === 'label' && (!part.volume || !Object.hasOwn(FS, part.volume.fs))) return 'Nieobsługiwany system plików lub brak woluminu.';
   if (action === 'resize') {
     if (part.system) return 'Partycji systemowej nie można zmieniać.';
     const fs = part.volume && part.volume.fs;
@@ -74,7 +82,7 @@ function apply(source, raw) {
   if (disk.style === 'RAW') fail('Najpierw zainicjuj dysk.');
 
   if (raw.type === 'create') {
-    const offset = Math.ceil(int(raw.offset) / MiB) * MiB, size = Math.floor(int(raw.size) / MiB) * MiB;
+    const offset = Math.max(MiB, Math.ceil(int(raw.offset) / MiB) * MiB), size = Math.floor(int(raw.size) / MiB) * MiB;
     const gap = view(disk).find((s) => s.free && offset >= s.offset && offset < s.offset + s.size) || fail('W tym miejscu nie ma wolnej przestrzeni.');
     if (offset < MiB || offset + size > Math.min(gap.offset + gap.size, disk.size - MiB)) fail('Partycja nie mieści się w wolnym miejscu.');
     const label = checkFs(raw.fs, raw.label, size);
@@ -102,6 +110,13 @@ function apply(source, raw) {
     part.volume = { fs: raw.fs, label, size: seg.size, free: seg.size };
     part.pending = true;
     return { snap, op: { ...op, fs: raw.fs, label }, text: `Formatuj ${who} jako ${raw.fs}` };
+  }
+  if (raw.type === 'label') {
+    const label = checkLabel(part.volume.fs, raw.label);
+    if (label === (part.volume.label || '')) fail('Etykieta się nie zmienia.');
+    const oldLabel = part.volume.label || '';
+    part.volume.label = label; part.pending = true;
+    return { snap, op: { ...op, fs: part.volume.fs, label, oldLabel }, text: `Zmień etykietę: ${who} → ${label || '(bez etykiety)'}` };
   }
   if (raw.type === 'letter') {
     const letter = raw.letter ? checkLetter(snap, raw.letter) : null;
@@ -173,6 +188,11 @@ function script(op) {
   ];
   else if (op.type === 'delete') body = [...find, `Remove-Partition -DiskNumber ${d} -PartitionNumber $p.PartitionNumber -Confirm:$false`];
   else if (op.type === 'format') body = [...find, format('$p')];
+  else if (op.type === 'label') body = [...find,
+    `$v = @($p | Get-Volume -ErrorAction Stop)`,
+    `if ($v.Count -ne 1 -or $v[0].FileSystem -ne ${q(op.fs)} -or [string]$v[0].FileSystemLabel -cne ${q(op.oldLabel)}) { throw 'Wolumin się zmienił. Odśwież listę.' }`,
+    `$v[0] | Set-Volume -NewFileSystemLabel ${q(op.label)} -ErrorAction Stop`,
+    `if ([string]($p | Get-Volume -ErrorAction Stop).FileSystemLabel -cne ${q(op.label)}) { throw 'Nie udało się potwierdzić nowej etykiety.' }`];
   else if (op.type === 'letter') body = [...find, op.letter
     ? `Set-Partition -DiskNumber ${d} -PartitionNumber $p.PartitionNumber -NewDriveLetter ${op.letter}`
     : `Remove-PartitionAccessPath -DiskNumber ${d} -PartitionNumber $p.PartitionNumber -AccessPath '${op.old}:\\'`];
@@ -187,3 +207,4 @@ function script(op) {
 }
 
 module.exports = { apply, script, lockReason, lettersInUse, DESTRUCTIVE, FS };
+

@@ -10,8 +10,8 @@ const convert = require('./lib/convert');
 
 const journalPath = () => path.join(app.getPath('userData'), 'operations.jsonl');
 const queue = createQueue({ read: disks.listDisks, execute: disks.execute, journal: createJournal(journalPath) });
-let restoring = false;
-function noRestore() { if (restoring) throw new Error('Trwa przywracanie tablicy partycji.'); }
+let restoring = false, inspecting = false;
+function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywracanie tablicy partycji.'); }
 
 // kopie tablic partycji sprzed konwersji
 const backups = () => path.join(app.getPath('documents'), 'Partition Tools - kopie');
@@ -32,7 +32,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.on('close', (e) => {
-    if (!queue.busy && !restoring) return;
+    if (!queue.busy && !restoring && !inspecting) return;
     e.preventDefault();
     dialog.showMessageBox(win, { type: 'warning', message: 'Trwa zmiana na dysku. Zamknięcie programu lub wyłączenie komputera może uszkodzić dane.' });
   });
@@ -47,8 +47,14 @@ ipcMain.handle('queue:clear', () => { noRestore(); return keep(queue.clear()); }
 ipcMain.handle('queue:run', async (_e, confirm) => { noRestore(); return keep({...await queue.run(confirm, (p) => { if (win && !win.isDestroyed()) win.webContents.send('queue:progress', p); }), journalPath: journalPath() }); });
 ipcMain.handle('part:size', (_e, { disk, partition }) => disks.supportedSize(disk, partition));
 ipcMain.handle('convert:check', (_e, op) => { noRestore(); return queue.check(op, disks.checkConvert); });
+ipcMain.handle('table:check', async (_e, target) => {
+  noRestore();
+  if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.');
+  inspecting = true;
+  try { return await disks.checkTable(target); } finally { inspecting = false; }
+});
 ipcMain.handle('table:restore', async () => {
-  if (queue.busy || restoring) throw new Error('Trwa wykonywanie operacji.');
+  if (queue.busy || restoring || inspecting || last?.ops.length) throw new Error('Trwa wykonywanie operacji.');
   restoring = true;
   try {
   convert.setBackupDir(backups());
@@ -93,3 +99,4 @@ else {
   app.whenReady().then(() => { convert.setBackupDir(backups()); createWindow(); });
   app.on('window-all-closed', () => app.quit());
 }
+

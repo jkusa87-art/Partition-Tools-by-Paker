@@ -10,12 +10,18 @@ function present(snap) {
     os: snap.os, demo: snap.demo, errors: snap.errors, used: [...ops.lettersInUse(snap)],
     disks: snap.disks.map((d) => {
       const segments = buildSegments(d);
+      let diskLock = null;
+      try { assertDisk(snap, { disk: d.number, uniqueId: String(d.uniqueId || '').trim() }); } catch (e) { diskLock = e.message; }
+      if (d.offline || d.readOnly) diskLock = 'Dysk jest offline albo tylko do odczytu.';
+      if (d.partitions.some(p => /5808c8aa|af9b60a0/i.test(p.gptType || '') || p.mbrType === 66)) diskLock = 'Dyski dynamiczne nie są obsługiwane.';
+      const conversionLock = diskLock || (snap.dirty || snap.converting ? 'Konwersja musi być jedyną operacją w kolejce.' : null) || (d.partitions.some(p => p.bitlocker === 'On') ? 'BitLocker: partycja jest chroniona. Zmiany zablokowane.' : null);
+      const writeLock = diskLock || (snap.converting ? 'Konwersja musi być jedyną operacją w kolejce.' : null) || (d.initPending ? 'Najpierw zastosuj zainicjowanie tego dysku, potem twórz partycje.' : null);
       segments.forEach((s, i) => {
-        if (s.free) return;
+        if (s.free) { s.locks = { create: writeLock || (Math.min(s.offset + s.size, d.size - 1048576) - Math.max(1048576, Math.ceil(s.offset / 1048576) * 1048576) < 16 * 1048576 ? 'Za mało wolnego miejsca.' : null) }; return; }
         s.hint = extendHint(segments, i);
-        s.locks = Object.fromEntries(['delete', 'format', 'letter', 'resize'].map((a) => [a, ops.lockReason(s, a)]));
+        s.locks = Object.fromEntries(['delete', 'format', 'letter', 'resize', 'label'].map((a) => [a, writeLock || ops.lockReason(s, a)]));
       });
-      return { ...d, partitions: undefined, segments, notes: diskNotes(d) };
+      return { ...d, partitions: undefined, segments, notes: diskNotes(d), locks: { init: writeLock, convert: conversionLock } };
     })
   };
 }
@@ -41,7 +47,7 @@ function createQueue({ read, execute, journal = async () => {} }) {
   const guard = () => { if (busy) throw new Error('Trwa wykonywanie operacji.'); };
   return {
     get busy() { return busy; },
-    async load() { guard(); busy = true; try { base = await read(); current = base; list = []; stale = false; return state(); } finally { busy = false; } },
+    async load() { guard(); busy = true; try { base = await read(); current = base; list = []; stale = false; return state(); } catch (e) { stale = true; throw e; } finally { busy = false; } },
     /** Próbne dodanie + sprawdzenie na dysku (dla konwersji), bez zmiany kolejki. */
     async check(raw, test) { guard(); if (stale) throw new Error('Odśwież listę dysków.'); busy = true; try { const r = ops.apply(current, raw); assertDisk(current, r.op); await test(r.op); return true; } finally { busy = false; } },
     add(raw) { guard(); if (stale) throw new Error('Odśwież listę dysków.'); const r = ops.apply(current, raw); assertDisk(current, r.op); current = r.snap; list.push({ raw, op: r.op, text: r.text }); return state(); },
@@ -108,3 +114,4 @@ function createQueue({ read, execute, journal = async () => {} }) {
 }
 
 module.exports = { createQueue, present };
+

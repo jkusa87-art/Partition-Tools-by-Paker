@@ -72,9 +72,15 @@ async function listDisks() {
 
 /** Zakres rozmiarów, na jaki Windows pozwala zmienić partycję (samo zapytanie, bez zmian). */
 async function supportedSize(disk, partition) {
-  const d = Number.parseInt(disk, 10), p = Number.parseInt(partition, 10);
-  if (!(d >= 0) || !(p >= 1)) throw new Error('Nieprawidłowy numer partycji.');
-  if (process.platform !== 'win32' || process.env.PAKER_DEMO) return { min: 161 * 1024 ** 3, max: 240.4 * 1024 ** 3 };
+  const d = disk, p = partition;
+  if (!Number.isSafeInteger(d) || !Number.isSafeInteger(p) || d < 0 || p < 1) throw new Error('Nieprawidłowy numer partycji.');
+  if (process.platform !== 'win32' || process.env.PAKER_DEMO) {
+    const disk = (await listDisks()).disks.find(x => x.number === d);
+    const i = disk?.segments.findIndex(x => x.number === p) ?? -1;
+    if (i < 0) throw new Error('Nie ma takiej partycji.');
+    const part = disk.segments[i], next = disk.segments[i + 1];
+    return { min: Math.max(16 * 1024 ** 2, (part.volume?.size || 0) - (part.volume?.free || 0)), max: part.size + (next?.free ? Math.max(0, next.size - 1024 ** 2) : 0) };
+  }
   const out = await powershell(`$ProgressPreference='SilentlyContinue'; try { $r = Get-PartitionSupportedSize -DiskNumber ${d} -PartitionNumber ${p} -ErrorAction Stop; @{min=$r.SizeMin;max=$r.SizeMax} | ConvertTo-Json -Compress } catch { @{error=[string]$_} | ConvertTo-Json -Compress }`, 180000);
   const r = JSON.parse(out);
   if (r.error) throw new Error(r.error);
@@ -124,4 +130,18 @@ async function restoreBackup(text) {
   return d.number;
 }
 
-module.exports = { listDisks, supportedSize, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
+async function checkTable(target) {
+  const snapshot = await listDisks();
+  if (snapshot.errors.length) throw new Error('Odczyt dysków jest niekompletny.');
+  if (snapshot.demo) throw new Error('Tryb demo: nie odczytuję sektorów prawdziwego dysku.');
+  const d = snapshot.disks.find(x => x.number === target.disk);
+  const key = target.uniqueId ? 'uniqueId' : 'serial';
+  if (!d || !target[key] || d[key] !== target[key] || d.size !== target.size || snapshot.disks.filter(x => x[key] === target[key]).length !== 1) throw new Error('Nie można potwierdzić tożsamości dysku.');
+  if (d.offline || !['GPT','MBR'].includes(d.style)) throw new Error('Dysk jest offline lub nie ma obsługiwanej tablicy.');
+  const file = require('./convert').openDisk(`\\\\.\\PhysicalDrive${d.number}`, d.sector, 'r');
+  try { return require('./diagnostics').inspectTable(d, (lba, count) => file.read(lba, count)); }
+  finally { file.close(); }
+}
+
+module.exports = { listDisks, supportedSize, checkTable, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
+
