@@ -1,3 +1,10 @@
+## 0.3.19 – graficzna zmiana rozmiaru partycji
+
+- Interaktywna mapa zajętej przestrzeni, wolnego miejsca wewnątrz i nieprzydzielonego miejsca bezpośrednio za partycją. Przeciągany prawy uchwyt, pole MB i skróty klawiaturowe, przyciski minimum, maksimum, reset i podgląd rozmiarów na żywo.
+- Zakres uwzględnia rzeczywistą geometrię, zajęte miejsce oraz minimalny i maksymalny rozmiar z Windows. W razie błędu odczytu istniejącej partycji zapis do kolejki jest zablokowany; dla operacji oczekujących zakres jest tylko symulacją.
+- Kolejka, kontrole sprzętowe i ponowna walidacja Windows przed zapisem pozostają bez zmian. Nie dodano fizycznego przesuwania początku partycji. Jasny/ciemny motyw oraz 14 języków.
+- Testy logiki i interfejsu; dotychczasowe operacje zapisu sprawdzane na izolowanych VHD w Windows.
+
 ## 0.3.18 – sprawdzenie planu przywracania RAW
 
 - Nowe menu dysku: kontrola zgodności źródłowego obrazu RAW z dyskiem docelowym, stanu offline, rozmiaru sektora, pojemności i sumy SHA-256. Natywne dane uchwytu Windows (tylko odczyt) uzupełniają kontrolę tożsamości.

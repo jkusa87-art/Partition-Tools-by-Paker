@@ -139,7 +139,7 @@
   const letters = (first) => `<label>Litera: <select id="fLetter">${first}${'DEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter((l) => !data.used.includes(l)).map((l) => `<option>${l}</option>`).join('')}</select></label>`;
   const sizeInput = (label, value, max) => `<label>${label} (MB): <input type="number" id="fSize" min="16" max="${max}" value="${value}" step="1"></label><p class="note">Najwięcej: ${max} MB (${fb(max * MiB)}). 1 GB = 1024 MB.</p>`;
 
-  let act = null;
+  let act = null, resizeEditor = null;
   function openOp(a) {
     const d = data.disks[disk], s = d.segments[seg];
     let title, body;
@@ -149,11 +149,8 @@
       title = 'Nowa partycja'; body = sizeInput('Rozmiar', max, max) + fsSelect() + letters('<option value="">bez litery</option>');
     }
     if (a === 'resize') {
-      const next = d.segments[seg + 1];
-      const max = Math.floor((next && next.free ? Math.min(next.offset + next.size, d.size - MiB) - s.offset : s.size) / MiB);
       title = `Zmień rozmiar: ${name(s)}`;
-      body = sizeInput('Nowy rozmiar', Math.floor(s.size / MiB), max) + '<p class="note">Powiększyć można tylko o wolne miejsce leżące zaraz za partycją.</p><p class="note" id="fMin"></p>';
-
+      body = '<div id="resizeEditor"></div>';
     }
     if (a === 'label') { title = `Zmień etykietę: ${name(s)}`; body = `<label>Etykieta: <input type="text" id="fLabel" maxlength="${s.volume.fs === 'NTFS' ? 32 : 11}" value="${esc(s.volume.label || '')}"></label>`; }
     if (a === 'format') { title = `Formatuj: ${name(s)}`; body = fsSelect() + '<div class="hint">Wszystkie pliki na tej partycji zostaną skasowane.</div>'; }
@@ -169,11 +166,26 @@
     }
     act = a;
     $('#opTitle').textContent = title; $('#opBody').innerHTML = body; $('#opErr').textContent = '';
-    $('#opOk').disabled = a === 'convert';
+    resizeEditor = null;
+    $('#opd').classList.toggle('resize-dialog', a === 'resize');
+    $('#opOk').disabled = a === 'convert' || a === 'resize';
     $('#opd').showModal();
-    if (a === 'resize' && !s.pending && s.volume?.fs === 'NTFS') {
+    if (a === 'resize') {
       const ticket = ++checking;
-      window.paker.supportedSize({ disk: d.number, partition: s.number }).then(r => { if (ticket === checking && $('#opd').open && act === 'resize') { $('#fMin').textContent = `Windows pozwala zmniejszyć najwyżej do ${Math.ceil(r.min / MiB)} MB.`; $('#fSize').min = Math.ceil(r.min / MiB); } }).catch(e => { if (ticket === checking && $('#opd').open) $('#fMin').textContent = clean(e); });
+      try {
+        const editor = resizeEditor = window.PakerResize.mount($('#resizeEditor'), {
+          disk: d, part: s, next: d.segments[seg+1], format: fb, translate: window.T,
+          onValid: valid => { $('#opOk').disabled = !valid; }
+        });
+        if (s.pending) {
+          editor.setRange({min:editor.geometry.baseMin*MiB,max:editor.geometry.baseMax*MiB},true);
+        } else {
+          const live = () => ticket === checking && $('#opd').open && act === 'resize' && resizeEditor === editor;
+          window.paker.supportedSize({ disk: d.number, partition: s.number })
+            .then(r => { if (live()) editor.setRange(r); })
+            .catch(e => { if (live()) editor.fail(clean(e)); });
+        }
+      } catch(e) { $('#opErr').textContent = clean(e); $('#opOk').disabled = true; }
     }
     if (a === 'convert') {
       const ticket = ++checking;
@@ -189,14 +201,18 @@
     const op = { type: act, disk: d.number, offset: s && s.offset, fs: val('#fFs'), label: val('#fLabel'), letter: val('#fLetter'), style: val('#fStyle') };
     if (act === 'convert') op.style = d.style === 'MBR' ? 'GPT' : 'MBR';
     if (act === 'create') { op.offset = Math.max(MiB, Math.ceil(s.offset / MiB) * MiB); op.size = Math.round(Number(val('#fSize'))) * MiB; }
-    if (act === 'resize') op.newSize = Math.round(Number(val('#fSize'))) * MiB;
+    if (act === 'resize') {
+      op.newSize = resizeEditor?.size();
+      if (op.newSize == null) return;
+      resizeEditor.setBusy(true);
+    }
     adding = true; $('#opOk').disabled = $('#opCancel').disabled = true;
     try {
       data = await window.paker.queueAdd(op);
       seg = Math.min(seg, data.disks[disk].segments.length - 1);
       $('#opd').close(); show();
     } catch (e) { $('#opErr').textContent = clean(e); }
-    finally { adding = false; $('#opOk').disabled = $('#opCancel').disabled = false; }
+    finally { adding = false; $('#opCancel').disabled = false; if (act === 'resize' && resizeEditor) resizeEditor.setBusy(false); else $('#opOk').disabled = false; }
   }
   async function queueCall(fn) { try { data = await fn(); seg = Math.max(0, Math.min(seg, data.disks[disk].segments.length - 1)); show(); } catch (e) { $('#status').hidden = false; $('#status').textContent = clean(e); } }
   function openRun() {
@@ -442,7 +458,7 @@
   }
   $('#checkDialog').addEventListener('cancel', e => { if ($('#checkClose').disabled) e.preventDefault(); });
   $('#checkClose').onclick = () => $('#checkDialog').close();
-  $('#opd').addEventListener('close', () => { checking++; act = null; });
+  $('#opd').addEventListener('close', () => { checking++; act = null; resizeEditor = null; });
   $('#opd').addEventListener('cancel', e => { if (adding) e.preventDefault(); });
   $('#btnRefresh').onclick = () => { if (!data?.ops.length || window.confirm('Odświeżenie wyczyści oczekujące operacje. Kontynuować?')) load(); };
   $('#opOk').onclick = addOp;
