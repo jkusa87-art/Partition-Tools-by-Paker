@@ -106,3 +106,7 @@ header select option{color:#000}
 #readerStatus[data-state="mismatch"],#readerStatus[data-state="invalid-report"]{font-weight:700;color:#b91c1c;}
 :root[data-theme="dark"] #readerStatus[data-state="match"]{color:#86efac;}
 :root[data-theme="dark"] #readerStatus[data-state="mismatch"],:root[data-theme="dark"] #readerStatus[data-state="invalid-report"]{color:#fca5a5;}
+
+#vhdDialog{width:min(650px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;}
+#vhdProgress{width:100%;height:18px;accent-color:var(--teal-dark);margin:8px 0;}
+#vhdResult{overflow-wrap:anywhere;}

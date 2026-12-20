@@ -162,10 +162,11 @@ async function scanDisk(target,mode,signal,progress) {
 }
 // Allow only a local, regular directory on a mounted drive letter. Reject reparse
 // points/junctions (including mounted volumes) instead of guessing the backing disk.
-async function imageDirectory(output) {
+async function imageDirectory(output,extension='img') {
   const path=require('node:path').win32, fs=require('node:fs/promises');
-  if(typeof output!=='string'||! /^[A-Za-z]:\\/.test(output)||!output.toLowerCase().endsWith('.img')||/[<>"|?*:\x00-\x1f]/.test(output.slice(2)))throw Error('Wybierz lokalny plik .img.');
+  if(typeof output!=='string'||! /^[A-Za-z]:\\/.test(output)||!output.toLowerCase().endsWith('.'+extension)||/[<>"|?*:\x00-\x1f]/.test(output.slice(2)))throw Error('Wybierz lokalny plik .'+extension+'.');
   const full=path.resolve(output),parent=path.dirname(full),real=await fs.realpath(parent);
+  if(/^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(path.basename(full)))throw Error('Niedozwolona nazwa pliku.');
   if(!/^[A-Za-z]:\\/.test(real)||path.normalize(parent).toUpperCase()!==path.normalize(real).toUpperCase())throw Error('Folder docelowy nie może być przekierowaniem ani punktem montowania.');
   for(let p=parent;;p=path.dirname(p)) {const st=await fs.lstat(p);if(!st.isDirectory()||st.isSymbolicLink())throw Error('Folder docelowy nie może być przekierowaniem ani punktem montowania.');if(path.dirname(p)===p)break;}
   return {file:full,letter:full[0].toUpperCase()};
@@ -187,6 +188,14 @@ async function imageDisk(target,output,signal,progress) {
     });
   } finally {await h.close();}
 }
+async function convertToVhd(source,output,expected,signal,progress){
+  const vhd=require('./fixed-vhd'),policy=require('./vhd-target');
+  const dir=await imageDirectory(output,'vhd');const initial=await listDisks(),dest=policy.assertVhdDestination(initial,dir.letter,expected.size+vhd.FOOTER);
+  return vhd.createFixedVhd({source,output:dir.file,expected,signal,progress,beforePublish:async()=>{
+    const again=await imageDirectory(dir.file,'vhd'),now=await listDisks(),actual=policy.assertVhdDestination(now,again.letter,expected.size+vhd.FOOTER,false);
+    if(again.file!==dir.file||!require('node:util').isDeepStrictEqual(dest,actual))throw Error('Dysk docelowy zmienił tożsamość.');
+  }});
+}
 async function browseVolume(target) {
   const d=resolveTarget(await listDisks(), target);
   const p=d.partitions.find(p=>p.offset===target.offset && p.letter===target.letter);
@@ -201,5 +210,5 @@ async function checkTable(target) {
   finally { file.close(); }
 }
 
-module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
+module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, convertToVhd, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
 

@@ -89,8 +89,25 @@ const diskpart = (lines) => {
   assert.strictEqual(info.hashStatus,'match');assert.strictEqual(info.sha256,im.sha256);assert.strictEqual(info.sector,stable.sector);
   assert.strictEqual(info.layout.style,stable.style);assert.strictEqual(info.layout.parts.length,stable.segments.filter(s=>!s.free).length);
   const preview=await reader.readHex(imagePath,info.fingerprint,0);assert.strictEqual(preview.length,512);assert.ok(preview.hex.includes('000000000000'));
-  fs.unlinkSync(imagePath);fs.unlinkSync(im.manifest);
-  diskpart([`select disk ${stable.number}`,'attributes disk clear readonly']);state=await q.load();
+  console.log('przywrócenie RAW do nowego VHD i odczyt tylko do odczytu po dołączeniu przez Windows');
+  const fixed=require('../desktop/lib/fixed-vhd'),vhdPath='T:\\paker-restored.vhd';
+  const prepared=await fixed.prepareSource(imagePath);const clone=await disks.convertToVhd(imagePath,vhdPath,prepared,new AbortController().signal);
+  assert.strictEqual(clone.status,'completed',JSON.stringify(clone));assert.strictEqual(clone.payloadSha256,im.sha256);assert.strictEqual(fs.statSync(vhdPath).size,stable.size+512);
+  assert.strictEqual(require('crypto').createHash('sha256').update(fs.readFileSync(vhdPath)).digest('hex'),clone.sha256);
+  // Detach the original test VHD first: the restored disk has its exact identifiers.
+  diskpart([`select vdisk file="${files[4]}"`,'detach vdisk']);state=await q.load();
+  assert.ok(!state.disks.some(x=>x.bus==='File Backed Virtual'&&x.size===SIZES[4]*M));
+  try {
+    diskpart([`select vdisk file="${vhdPath}"`,'attach vdisk readonly']);state=await q.load();
+    const restored=testDisk(SIZES[4]);assert.ok(restored.readOnly);assert.strictEqual(restored.size,stable.size);assert.strictEqual(restored.sector,stable.sector);
+    const fd=fs.openSync(`\\\\.\\PhysicalDrive${restored.number}`,'r');
+    try{const hash=require('crypto').createHash('sha256'),buf=Buffer.alloc(M);for(let pos=0;pos<restored.size;pos+=M){const n=Math.min(M,restored.size-pos);assert.strictEqual(fs.readSync(fd,buf,0,n,pos),n);hash.update(buf.subarray(0,n));}assert.strictEqual(hash.digest('hex'),im.sha256);}
+    finally{fs.closeSync(fd);}
+    same('T');
+  }finally{diskpart([`select vdisk file="${vhdPath}"`,'detach vdisk']);}
+  fs.unlinkSync(vhdPath);fs.unlinkSync(clone.manifest);fs.unlinkSync(imagePath);fs.unlinkSync(im.manifest);
+  diskpart([`select vdisk file="${files[4]}"`,'attach vdisk']);state=await q.load();
+  const originalVhd=testDisk(SIZES[4]);if(originalVhd.readOnly)diskpart([`select disk ${originalVhd.number}`,'attributes disk clear readonly']);state=await q.load();
 
   console.log('zmniejszanie i powiększanie');
   await apply(SIZES[0], [{ type: 'resize', offset: start, newSize: 300 * M }]);

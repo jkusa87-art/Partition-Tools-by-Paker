@@ -92,4 +92,4 @@ async function readHex(file,fingerprint,offset){
   try {if(offset>=size)throw Error('Offset poza obrazem.');const bytes=await exact(handle,offset,Math.min(HEX_BYTES,size-offset));await stable(file,handle,stat);return {offset,length:bytes.length,hex:formatHex(bytes,offset)};}
   finally{await handle.close();}
 }
-module.exports={inspectImage,readHex,formatHex};
+module.exports={inspectImage,readHex,formatHex,openImage,stable,exact,readReport,same};
