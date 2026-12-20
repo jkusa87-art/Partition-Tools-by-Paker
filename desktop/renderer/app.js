@@ -65,6 +65,9 @@
     const disabled = data.stale ? 'Odśwież listę dysków.' : loading ? 'Odczytuję dyski…' : null;
     const item = (id, label, lock) => ({ id, label, lock: disabled || lock, danger: id === 'delete' || id === 'format' });
     const diskActions = [];
+    const diagLock = data.ops.length ? 'Najpierw zastosuj lub wyczyść pozostałe.' : data.errors?.length ? 'Odczyt dysków jest niekompletny. Odśwież listę.' : (!d.uniqueId && !d.serial) ? 'Brak jednoznacznego identyfikatora dysku.' : data.demo ? 'Tryb demo: brak prawdziwego dysku.' : null;
+    diskActions.push(item('health','Diagnostyka SMART / NVMe (Windows)',diagLock));
+    diskActions.push(item('surface','Test odczytu powierzchni',diagLock || (d.offline ? 'Dysk jest offline.' : null) || (![512,4096].includes(d.sector) ? 'Nieobsługiwana geometria dysku.' : null))); 
     if (d.style === 'RAW') diskActions.push(item('init', 'Zainicjuj dysk', d.locks?.init));
     else if (['GPT', 'MBR'].includes(d.style)) {
       const to = d.style === 'MBR' ? 'GPT' : 'MBR';
@@ -76,6 +79,7 @@
     if (d.style === 'RAW') return diskActions;
     if (s?.free) partitionActions.push(item('create', 'Utwórz partycję', s.locks?.create));
     else if (s) for (const [id, label] of Object.entries(ACTIONS)) partitionActions.push(item(id, label, s.locks?.[id]));
+    if (s && !s.free && !s.pending && s.letter && !s.hidden) partitionActions.push(item('browse','Otwórz w Eksploratorze',diagLock || (d.offline ? 'Dysk jest offline.' : null)));
     if (s && !s.free && !s.pending && s.volume?.fs === 'NTFS') partitionActions.push(item('sizecheck', 'Sprawdź, ile da się zmniejszyć', null));
     return kind === 'toolbar' ? [...partitionActions, ...diskActions] : partitionActions;
   }
@@ -249,6 +253,9 @@
       if (!allowed || a.disabled) return;
       if (allowed.id === 'sizecheck') { $('#btnSize')?.scrollIntoView({ block: 'nearest' }); $('#btnSize')?.click(); }
       else if (allowed.id === 'tablecheck') await checkTable();
+      else if (allowed.id === 'health') await checkHealth();
+      else if (allowed.id === 'surface') openScan();
+      else if (allowed.id === 'browse') await browseVolume();
       else openOp(allowed.id);
       return;
     }
@@ -262,6 +269,65 @@
       btn.disabled = false;
     }
   });
+  const diagnosticTarget = d => ({disk:d.number,serial:d.serial,uniqueId:d.uniqueId,size:d.size});
+  const counterNames = {Temperature:['Temperatura',' °C'],TemperatureMax:['Temperatura maksymalna',' °C'],Wear:['Zużycie według sterownika','%'],PowerOnHours:['Czas pracy',' h'],ReadErrorsTotal:['Błędy odczytu (wszystkie)',''],ReadErrorsCorrected:['Błędy odczytu (skorygowane)',''],ReadErrorsUncorrected:['Błędy odczytu (nieskorygowane)',''],WriteErrorsTotal:['Błędy zapisu (wszystkie)',''],WriteErrorsCorrected:['Błędy zapisu (skorygowane)',''],WriteErrorsUncorrected:['Błędy zapisu (nieskorygowane)',''],StartStopCycleCount:['Cykle start/stop',''],LoadUnloadCycleCount:['Cykle parkowania głowicy',''],ReadLatencyMax:['Maks. opóźnienie odczytu',' ms'],WriteLatencyMax:['Maks. opóźnienie zapisu',' ms'],FlushLatencyMax:['Maks. opóźnienie opróżniania bufora',' ms']};
+  async function checkHealth() {
+    const d=data.disks[disk]; $('#healthTitle').textContent=`Dysk ${d.number}: ${d.model}`;
+    $('#healthClose').disabled=true; $('#healthOut').textContent='Odczytuję liczniki…'; $('#healthDialog').showModal();
+    try {
+      const r=await window.paker.checkHealth(diagnosticTarget(d));
+      if(!r.available) { $('#healthOut').textContent='Brak danych z kontrolera. '+(r.reason||''); return; }
+      const rows=Object.entries(counterNames).map(([k,[label,unit]])=>[label,r.counters[k] == null ? '—' : r.counters[k]+unit]);
+      $('#healthOut').innerHTML=kv(rows);
+      if(['ReadErrorsUncorrected','WriteErrorsUncorrected'].some(k=>r.counters[k] && BigInt(r.counters[k])>0n)) {
+        const note=document.createElement('p');note.className='hint';note.textContent='Sterownik zgłasza nieskorygowane błędy. Zabezpiecz dane przed dalszymi testami.';$('#healthOut').append(note);
+      }
+    } catch(e) { $('#healthOut').textContent=clean(e); }
+    finally { $('#healthClose').disabled=false; }
+  }
+  $('#healthDialog').addEventListener('cancel',e=>{if($('#healthClose').disabled)e.preventDefault();});
+  $('#healthClose').onclick=()=>$('#healthDialog').close();
+  async function browseVolume() {
+    const d=data.disks[disk],p=d.segments[seg];
+    try { await window.paker.browseVolume({...diagnosticTarget(d),offset:p.offset,letter:p.letter}); }
+    catch(e) { $('#status').hidden=false; $('#status').textContent=clean(e); }
+  }
+  let scanTarget=null,scanRunning=false;
+  function openScan() {
+    const d=data.disks[disk];scanTarget=diagnosticTarget(d);
+    $('#scanTitle').textContent=`Dysk ${d.number}: ${d.model}`;
+    $('#scanProgress').value=0;$('#scanStats').textContent='';$('#scanResult').textContent='';
+    $('#scanStart').disabled=false;$('#scanClose').disabled=false;$('#scanCancel').hidden=true;
+    for(const input of document.querySelectorAll('input[name=scanMode]')){input.disabled=false;input.checked=input.value==='quick';}
+    $('#scanDialog').showModal();
+  }
+  function scanProgress(p) {
+    if(!scanRunning) return;
+    const percent=p.plannedBytes>0?Math.min(100,100*p.readBytes/p.plannedBytes):0;
+    $('#scanProgress').value=percent;
+    $('#scanStats').textContent=`Odczyt: ${fb(p.readBytes)} / ${fb(p.plannedBytes)} (${percent.toFixed(1)}%) · ${Math.round(p.elapsedMs/1000)} s`;
+  }
+  const scanStops = {completed:'Test zakończony. Wszystkie zaplanowane odczyty powiodły się.',cancelled:'Test przerwany na żądanie.', 'read-error':'Błąd odczytu. Test zatrzymano bez ponawiania.', 'identity-changed':'Po teście nie potwierdzono tożsamości dysku.'};
+  async function runScan() {
+    if(scanRunning||!scanTarget)return;
+    scanRunning=true;$('#scanStart').disabled=true;$('#scanClose').disabled=true;$('#scanCancel').hidden=false;$('#scanCancel').disabled=false;
+    for(const input of document.querySelectorAll('input[name=scanMode]'))input.disabled=true;
+    const mode=$('input[name=scanMode]:checked').value;
+    $('#scanResult').textContent='Trwa odczyt dysku…';
+    try {
+      const r=await window.paker.scanDisk({target:scanTarget,mode});scanProgress(r);
+      const out=$('#scanResult');out.textContent=scanStops[r.status]||'Test zakończył się nieznanym stanem.';
+      if(r.status==='read-error') { const line=document.createElement('p');line.className='hint';line.textContent=`Błąd w zakresie od bajtu ${r.failedOffset}, długość ${fb(r.failedLength)}. ${r.error||''}`;out.append(line); }
+      if(r.status==='completed' && mode==='quick') {const line=document.createElement('p');line.className='note';line.textContent='Skan próbkowy nie obejmuje całego dysku.';out.append(line);}
+      if(r.status==='completed' && mode==='full') {const line=document.createElement('p');line.className='note';line.textContent='Poprawny odczyt nie gwarantuje sprawności dysku ani integralności plików.';out.append(line);}
+    } catch(e) { $('#scanResult').textContent=clean(e); }
+    finally { scanRunning=false;$('#scanClose').disabled=false;$('#scanCancel').hidden=true; }
+  }
+  $('#scanStart').onclick=runScan;
+  $('#scanCancel').onclick=async()=>{$('#scanCancel').disabled=true;$('#scanResult').textContent='Zatrzymywanie po bieżącym odczycie…';try{await window.paker.cancelScan();}catch(e){$('#scanResult').textContent=clean(e);}};
+  $('#scanClose').onclick=()=>$('#scanDialog').close();
+  $('#scanDialog').addEventListener('cancel',e=>{if(scanRunning)e.preventDefault();});
+  window.paker.onScanProgress(scanProgress);
   async function checkTable() {
     const d = data.disks[disk];
     $('#checkClose').disabled = true;

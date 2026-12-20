@@ -36,10 +36,16 @@ wydzielonym środowisku testowym.
 ## Menu kontekstowe (0.3.13)
 Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obszar. Menu otwiera operacje właściwe dla wskazanego obiektu; przyciski niedostępne pokazują powód blokady. Skrót Shift+F10 / klawisz menu, strzałki i Escape działają z klawiatury. Zmiana etykiety nie formatuje woluminu. Sprawdzenie tablicy odczytuje podstawową MBR/GPT, porównuje granice z Windows i sprawdza sumy kontrolne podstawowej GPT. Nie sprawdza systemu plików, sektorów danych ani zapasowego nagłówka GPT i niczego nie naprawia.
 
+## Diagnostyka (0.3.14)
+- Menu dysku: **Diagnostyka SMART / NVMe (Windows)** — rzeczywiste liczniki `Get-StorageReliabilityCounter -Disk`, dostępność zależy od nośnika, mostka USB i sterownika. Niepełne dane oznaczone kreską, brak wsparcia nie jest błędem dysku ani oceną jego zdrowia. Nie jest to pełny dziennik ATA SMART/NVMe.
+- **Test odczytu powierzchni** — szybka próbka do 32 bloków 1 MiB rozmieszczonych na dysku lub pełny sekwencyjny odczyt. Otwiera urządzenie wyłącznie w trybie `r`, pokazuje postęp, można zatrzymać po zakończeniu bieżącego odczytu. Przy błędzie zatrzymuje się i raportuje zakres bajtów, bez kolejnych prób. Nie potwierdza integralności plików i nie naprawia sektorów. Na dysku z objawami uszkodzenia najpierw zabezpiecz dane; pełny odczyt może potrwać wiele godzin i obciąża nośnik.
+- **Otwórz w Eksploratorze** — dostępne dla zamontowanej, widocznej partycji posiadającej literę; weryfikuje tożsamość dysku, granicę partycji i literę na świeżym odczycie.
+- Diagnostyka blokuje równoległą modyfikację partycji w programie. Skan nie gwarantuje wykrycia wszystkich problemów ani natychmiastowego przerwania zawieszonego odczytu sterownika.
+
 ## Plan funkcjonalny – narzędzie serwisowe klasy DiskGenius
 - P0: menu, obsługa błędów, bezpieczna identyfikacja dysków, VHD i testy interfejsu.
 - P1: przesuwanie, dzielenie i łączenie partycji, zmiana rozmiaru z wolnym miejscem przed partycją, tryb offline/WinPE; klonowanie dysków i partycji oraz migracja Windows; obrazy i weryfikacja kopii.
-- P2: odzyskiwanie skasowanych plików/partycji na inny nośnik, skan tylko do odczytu, podgląd danych, obsługa EXT2/3/4, APFS/HFS+ (zależnie od biblioteki i licencji), SMART, NVMe, test powierzchni i raport.
+- P2: odzyskiwanie skasowanych plików/partycji na inny nośnik, skan tylko do odczytu, podgląd danych, obsługa EXT2/3/4, APFS/HFS+ (zależnie od biblioteki i licencji), pełne atrybuty SMART/NVMe, wykres odczytu i raport (podstawowe liczniki i test odczytu wdrożone w 0.3.14).
 - P3: kontrolowana naprawa systemu plików/tablicy, tworzenie pendrive serwisowego, bezpieczne usuwanie danych z uwzględnieniem ograniczeń SSD; asystent AI do oceny ryzyka i diagnozy, bez autonomicznych zapisów.
 Żadna z tych zaawansowanych funkcji nie jest oznaczona jako dostępna przed implementacją i testami. Nie wykonuj operacji na ważnych dyskach bez sprawdzonej kopii. Konwersja ma ograniczenia i może zmienić identyfikatory dysku/partycji; nie stanowi gwarancji rozruchu.
 

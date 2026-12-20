@@ -16,8 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node desktop/test/test.js
-      - run: node desktop/test/queue-safety.js
+      - run: npm --prefix desktop test
       - run: node --check desktop/main.js
       - run: node --check desktop/renderer/app.js
   vhd:
@@ -28,3 +27,4 @@ jobs:
         with:
           node-version: 22
       - run: node tools/vhd-test.js
+
