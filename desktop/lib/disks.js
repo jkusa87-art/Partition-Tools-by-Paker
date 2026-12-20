@@ -160,6 +160,33 @@ async function scanDisk(target,mode,signal,progress) {
   if(result.status==='completed') { try { resolveTarget(await listDisks(),target); } catch(e) { result={...result,status:'identity-changed',error:String(e.message||e)}; } }
   return result;
 }
+// Allow only a local, regular directory on a mounted drive letter. Reject reparse
+// points/junctions (including mounted volumes) instead of guessing the backing disk.
+async function imageDirectory(output) {
+  const path=require('node:path').win32, fs=require('node:fs/promises');
+  if(typeof output!=='string'||! /^[A-Za-z]:\\/.test(output)||!output.toLowerCase().endsWith('.img')||/[<>"|?*:\x00-\x1f]/.test(output.slice(2)))throw Error('Wybierz lokalny plik .img.');
+  const full=path.resolve(output),parent=path.dirname(full),real=await fs.realpath(parent);
+  if(!/^[A-Za-z]:\\/.test(real)||path.normalize(parent).toUpperCase()!==path.normalize(real).toUpperCase())throw Error('Folder docelowy nie może być przekierowaniem ani punktem montowania.');
+  for(let p=parent;;p=path.dirname(p)) {const st=await fs.lstat(p);if(!st.isDirectory()||st.isSymbolicLink())throw Error('Folder docelowy nie może być przekierowaniem ani punktem montowania.');if(path.dirname(p)===p)break;}
+  return {file:full,letter:full[0].toUpperCase()};
+}
+async function imageDisk(target,output,signal,progress) {
+  const policy=require('./image-target'),fs=require('node:fs/promises'),image=require('./image');
+  const initial=await listDisks(),source=policy.assertSource(resolveTarget(initial,target));
+  const dir=await imageDirectory(output),dest=policy.assertDestination(initial,source,dir.letter);
+  const h=await fs.open(`\\\\.\\PhysicalDrive${source.number}`,'r');
+  const buffer=Buffer.alloc(image.CHUNK);
+  try {
+    return await image.createImage({size:source.size,sector:source.sector,output:dir.file,signal,progress,metadata:{model:source.model||'',serial:source.serial||'',uniqueId:source.uniqueId||'',disk:source.number},
+      read:async(offset,length)=>{const r=await h.read(buffer,0,length,offset);return buffer.subarray(0,r.bytesRead);},
+      beforePublish:async()=>{
+        const now=await listDisks();const current=policy.assertSource(resolveTarget(now,target));
+        const again=await imageDirectory(dir.file),actual=policy.assertDestination(now,current,again.letter,false);
+        if(!require('node:util').isDeepStrictEqual(dest,actual)||again.file!==dir.file)throw Error('Dysk docelowy lub źródłowy zmienił tożsamość.');
+      }
+    });
+  } finally {await h.close();}
+}
 async function browseVolume(target) {
   const d=resolveTarget(await listDisks(), target);
   const p=d.partitions.find(p=>p.offset===target.offset && p.letter===target.letter);
@@ -174,5 +201,5 @@ async function checkTable(target) {
   finally { file.close(); }
 }
 
-module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
+module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
 

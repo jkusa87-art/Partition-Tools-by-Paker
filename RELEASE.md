@@ -1,3 +1,10 @@
+## 0.3.15 – obraz sektorowy z weryfikacją SHA-256
+
+- Tworzenie obrazu RAW `.img` z dysku offline lub tylko do odczytu, z wykluczeniem aktywnego dysku systemowego. Kopia na nowy plik na innym podstawowym dysku NTFS, bez nadpisywania.
+- Ponowny odczyt pliku, sprawdzenie SHA-256, raport JSON, pliki częściowe oznaczone `.partial`, możliwość zatrzymania.
+- Testy blokad źródła i celu, przerwania i błędu źródła, braku nadpisania pliku i porównania sum kontrolnych. Test na oddzielonych wirtualnych dyskach Windows.
+- To **nie jest jeszcze klonowanie dysk-do-dysku ani migracja Windows**. Źródło musi być stabilne; obraz może zawierać prywatne dane i usunięte pliki.
+
 ## 0.3.14 – diagnostyka i odczyt powierzchni
 
 - Nowe menu dysku: liczniki kondycji Windows Storage (temperatura, zużycie, czas pracy, błędy), bez udawania pełnego raportu SMART/NVMe, gdy sterownik nie udostępnia danych.

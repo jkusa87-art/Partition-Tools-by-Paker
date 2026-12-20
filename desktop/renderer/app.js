@@ -74,6 +74,7 @@
       diskActions.push(item('convert', `Konwertuj dysk na ${to}`, d.locks?.convert || ((d.boot || d.system) && to === 'MBR' ? 'Dysku systemowego nie można konwertować na MBR.' : null)));
       diskActions.push(item('tablecheck', 'Sprawdź tablicę partycji', data.ops.length ? 'Najpierw zastosuj lub wyczyść pozostałe.' : d.offline ? 'Dysk jest offline.' : data.errors?.length ? 'Odczyt dysków jest niekompletny. Odśwież listę.' : null));
     }
+    diskActions.push(item('image','Utwórz obraz dysku (SHA-256)',diagLock || (d.boot||d.system||d.segments.some(p=>p.boot||p.system) ? 'Nie można tworzyć obrazu aktywnego dysku systemowego.' : !d.offline&&!d.readOnly ? 'Źródło musi być offline lub tylko do odczytu.' : null)));
     if (kind === 'disk') return diskActions;
     const partitionActions = [];
     if (d.style === 'RAW') return diskActions;
@@ -255,6 +256,7 @@
       else if (allowed.id === 'tablecheck') await checkTable();
       else if (allowed.id === 'health') await checkHealth();
       else if (allowed.id === 'surface') openScan();
+      else if (allowed.id === 'image') openImage();
       else if (allowed.id === 'browse') await browseVolume();
       else openOp(allowed.id);
       return;
@@ -328,6 +330,36 @@
   $('#scanClose').onclick=()=>$('#scanDialog').close();
   $('#scanDialog').addEventListener('cancel',e=>{if(scanRunning)e.preventDefault();});
   window.paker.onScanProgress(scanProgress);
+  let imageTarget=null,imageRunning=false;
+  function openImage() {
+    const d=data.disks[disk];imageTarget=diagnosticTarget(d);$('#imageTitle').textContent=`Dysk ${d.number}: ${d.model}`;
+    $('#imageSize').textContent=`Rozmiar obrazu: ${fb(d.size)}`;$('#imageProgress').value=0;$('#imageStats').textContent='';$('#imageResult').textContent='';
+    $('#imageStart').disabled=false;$('#imageClose').disabled=false;$('#imageCancel').hidden=true;$('#imageDialog').showModal();
+  }
+  function imageProgress(p) {
+    if(!imageRunning||!p.size)return;
+    const percent=Math.max(0,Math.min(100,50*(p.copied/p.size+p.verified/p.size)));
+    $('#imageProgress').value=percent;
+    const stage=p.phase==='verify'?'Weryfikacja SHA-256':'Kopiowanie sektorów';
+    $('#imageStats').textContent=`${stage}: ${fb(p.phase==='verify'?p.verified:p.copied)} / ${fb(p.size)} (${percent.toFixed(1)}%)`;
+  }
+  function imageLine(value) {const p=document.createElement('p');p.textContent=value;$('#imageResult').append(p);}
+  async function runImage() {
+    if(imageRunning||!imageTarget)return;
+    imageRunning=true;$('#imageStart').disabled=true;$('#imageClose').disabled=true;$('#imageCancel').hidden=false;$('#imageCancel').disabled=false;$('#imageResult').textContent='Wybierz plik docelowy…';
+    try {
+      const r=await window.paker.imageDisk(imageTarget);imageProgress(r);
+      if(r.status==='completed') {$('#imageResult').textContent='Obraz zapisany i zweryfikowany.';imageLine(r.file);imageLine('SHA-256: '+r.sha256);if(r.manifest)imageLine(r.manifest);for(const w of r.warnings||[])imageLine(w);}
+      else if(r.status==='no-file') $('#imageResult').textContent='Anulowano wybór pliku.';
+      else {$('#imageResult').textContent=r.status==='cancelled'?'Tworzenie obrazu przerwane.':'Nie ukończono obrazu.';if(r.partial)imageLine('Niepełny plik: '+r.partial);if(r.error)imageLine(r.error);}
+    } catch(e) {$('#imageResult').textContent=clean(e);}
+    finally {imageRunning=false;$('#imageClose').disabled=false;$('#imageCancel').hidden=true;}
+  }
+  $('#imageStart').onclick=runImage;
+  $('#imageCancel').onclick=async()=>{$('#imageCancel').disabled=true;try{await window.paker.cancelImage();}catch(e){$('#imageResult').textContent=clean(e);}};
+  $('#imageClose').onclick=()=>$('#imageDialog').close();
+  $('#imageDialog').addEventListener('cancel',e=>{if(imageRunning)e.preventDefault();});
+  window.paker.onImageProgress(imageProgress);
   async function checkTable() {
     const d = data.disks[disk];
     $('#checkClose').disabled = true;

@@ -14,7 +14,7 @@ fs.rmSync(backups, { recursive: true, force: true });
 convert.setBackupDir(backups);
 
 const M = 1024 * 1024;
-const SIZES = [3111, 2222, 1777, 1333];
+const SIZES = [3111, 2222, 1777, 1333, 93];
 const files = SIZES.map((s) => path.join(os.tmpdir(), `paker-${s}.vhd`));
 const diskpart = (lines) => {
   const f = path.join(os.tmpdir(), 'paker-diskpart.txt');
@@ -72,6 +72,21 @@ const diskpart = (lines) => {
   assert.strictEqual(await disks.browseVolume({...target,offset:start,letter:'T'}),'T:\\');
   same('T');
 
+
+  console.log('obraz i weryfikacja małego VHD na innym testowym VHD');
+  await apply(SIZES[4],[{type:'init',style:'MBR'}]);
+  await apply(SIZES[4],[{type:'create',offset:M,size:64*M,fs:'NTFS',label:'IMAGE',letter:'R'}]);
+  fs.writeFileSync('R:\\image-test.bin',Buffer.alloc(1024*1024,0x71));
+  const srcDisk=testDisk(SIZES[4]);
+  diskpart([`select disk ${srcDisk.number}`,'attributes disk set readonly']);state=await q.load();
+  const stable=testDisk(SIZES[4]);assert.ok(stable.readOnly);
+  const imagePath='T:\\paker-test.img';const sourceTarget={disk:stable.number,serial:stable.serial,uniqueId:stable.uniqueId,size:stable.size};
+  const im=await disks.imageDisk(sourceTarget,imagePath,new AbortController().signal);
+  assert.strictEqual(im.status,'completed',JSON.stringify(im));assert.strictEqual(fs.statSync(imagePath).size,stable.size);
+  assert.strictEqual(require('crypto').createHash('sha256').update(fs.readFileSync(imagePath)).digest('hex'),im.sha256);
+  assert.ok(fs.readFileSync('R:\\image-test.bin').equals(Buffer.alloc(1024*1024,0x71)));same('T');
+  fs.unlinkSync(imagePath);fs.unlinkSync(im.manifest);
+  diskpart([`select disk ${stable.number}`,'attributes disk clear readonly']);state=await q.load();
 
   console.log('zmniejszanie i powiększanie');
   await apply(SIZES[0], [{ type: 'resize', offset: start, newSize: 300 * M }]);

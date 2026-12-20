@@ -42,6 +42,11 @@ Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obsz
 - **Otwórz w Eksploratorze** — dostępne dla zamontowanej, widocznej partycji posiadającej literę; weryfikuje tożsamość dysku, granicę partycji i literę na świeżym odczycie.
 - Diagnostyka blokuje równoległą modyfikację partycji w programie. Skan nie gwarantuje wykrycia wszystkich problemów ani natychmiastowego przerwania zawieszonego odczytu sterownika.
 
+## Obraz sektorowy dysku (0.3.15)
+- W menu dysku: **Utwórz obraz dysku (SHA-256)**. Źródło musi być offline lub oznaczone przez Windows jako tylko do odczytu, bez aktywnego systemu Windows. Funkcja tworzy kopię wszystkich sektorów w pliku RAW `.img` i osobny raport SHA-256 JSON. Nie jest to migawka aktywnego systemu.
+- Nowy plik powstaje na innym, podstawowym dysku NTFS. Wymaga wolnego miejsca o rozmiarze całego źródła, nie obsługuje udziałów sieciowych ani punktów montowania folderów. Program nie nadpisuje istniejących plików. Odczyt źródła jest wyłącznie w trybie `r`.
+- Po zapisaniu obraz jest ponownie odczytany i porównany SHA-256; publikacja końcowej nazwy jest możliwa tylko po weryfikacji. Przerwane kopie pozostają wyraźnie oznaczone `.partial`. Obraz może zawierać dane prywatne i usunięte pliki. Przenoszenie obrazu na inny fizyczny dysk i przywracanie nie zostały jeszcze wdrożone.
+
 ## Plan funkcjonalny – narzędzie serwisowe klasy DiskGenius
 - P0: menu, obsługa błędów, bezpieczna identyfikacja dysków, VHD i testy interfejsu.
 - P1: przesuwanie, dzielenie i łączenie partycji, zmiana rozmiaru z wolnym miejscem przed partycją, tryb offline/WinPE; klonowanie dysków i partycji oraz migracja Windows; obrazy i weryfikacja kopii.

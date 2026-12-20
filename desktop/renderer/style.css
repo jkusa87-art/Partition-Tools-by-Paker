@@ -89,3 +89,8 @@ header select option{color:#000}
 #scanProgress { width:100%; height:18px; accent-color:var(--teal-dark); margin:8px 0; }
 #scanStats { font-variant-numeric:tabular-nums; }
 #scanResult { margin-top:12px; }
+
+#imageDialog {width:min(600px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;}
+#imageProgress {width:100%;height:18px;accent-color:var(--teal-dark);margin:8px 0;}
+#imageResult {overflow-wrap:anywhere;margin-top:12px;}
+#imageStats {font-variant-numeric:tabular-nums;}
