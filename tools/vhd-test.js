@@ -15,20 +15,33 @@ convert.setBackupDir(backups);
 
 const M = 1024 * 1024;
 const SIZES = [3111, 2222, 1777, 1333, 93];
-const files = SIZES.map((s) => path.join(os.tmpdir(), `paker-${s}.vhd`));
+const testDir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'paker-vhd-'));
+const files = SIZES.map((s) => path.join(testDir, `paker-${s}.vhd`));
+const attached = new Map();
+const quote = v => `'${String(v).replace(/'/g, "''")}'`;
+const ps = body => execFileSync('powershell.exe', ['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from("$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; "+body,'utf16le').toString('base64')],{encoding:'utf8',timeout:120000}).trim();
+const mount = (f,readOnly=false) => {
+  const real=fs.realpathSync.native(f);const out=ps(`$p=${quote(real)}; $i=Mount-DiskImage -ImagePath $p -StorageType VHD -Access ${readOnly?'ReadOnly':'ReadWrite'} -NoDriveLetter -PassThru; $d=@($i | Get-Disk); if($d.Count -ne 1 -or [string]$d[0].BusType -ne 'File Backed Virtual'){throw 'Nie można jednoznacznie ustalić zamontowanego VHD'}; @{number=[int]$d[0].Number;size=[int64]$d[0].Size;readOnly=[bool]$d[0].IsReadOnly} | ConvertTo-Json -Compress`);
+  const info=JSON.parse(out);attached.set(f,info.number);if(readOnly)assert.ok(info.readOnly);return info;
+};
+const unmount = f => {
+  if(!fs.existsSync(f))return;const real=fs.realpathSync.native(f);
+  ps(`$p=${quote(real)}; $i=Get-DiskImage -ImagePath $p -StorageType VHD; if($i.Attached){Dismount-DiskImage -InputObject $i}; $after=Get-DiskImage -ImagePath $p -StorageType VHD; if($after.Attached){throw 'VHD nadal jest dołączony'}`);attached.delete(f);
+};
 const diskpart = (lines) => {
-  const f = path.join(os.tmpdir(), 'paker-diskpart.txt');
+  const f = path.join(testDir, 'diskpart.txt');
   fs.writeFileSync(f, lines.join('\r\n'));
   try { return execFileSync('diskpart.exe', ['/s', f], { encoding: 'utf8' }); }
   catch (e) { console.log(lines.join(' | '), '\n', e.stdout); throw e; }
 };
 
 (async () => {
-  files.forEach((f, i) => diskpart([`create vdisk file="${f}" maximum=${SIZES[i]} type=expandable`, 'attach vdisk']));
+  files.forEach((f,i)=>{diskpart([`create vdisk file="${f}" maximum=${SIZES[i]} type=expandable`]);const d=mount(f);assert.strictEqual(d.size,SIZES[i]*M);});
   const q = createQueue({ read: disks.listDisks, execute: disks.execute });
   let state = await q.load();
   const testDisk = (mb) => {
-    const d = state.disks.find((x) => x.bus === 'File Backed Virtual' && x.size === mb * M);
+    const number=attached.get(files[SIZES.indexOf(mb)]);
+    const d = state.disks.find((x) => x.number===number && x.bus === 'File Backed Virtual' && x.size === mb * M);
     assert.ok(d, `brak wirtualnego dysku ${mb} MB`);
     return d;
   };
@@ -95,18 +108,18 @@ const diskpart = (lines) => {
   assert.strictEqual(clone.status,'completed',JSON.stringify(clone));assert.strictEqual(clone.payloadSha256,im.sha256);assert.strictEqual(fs.statSync(vhdPath).size,stable.size+512);
   assert.strictEqual(require('crypto').createHash('sha256').update(fs.readFileSync(vhdPath)).digest('hex'),clone.sha256);
   // Detach the original test VHD first: the restored disk has its exact identifiers.
-  diskpart([`select vdisk file="${files[4]}"`,'detach vdisk']);state=await q.load();
+  unmount(files[4]);state=await q.load();
   assert.ok(!state.disks.some(x=>x.bus==='File Backed Virtual'&&x.size===SIZES[4]*M));
   try {
-    diskpart([`select vdisk file="${vhdPath}"`,'attach vdisk readonly']);state=await q.load();
-    const restored=testDisk(SIZES[4]);assert.ok(restored.readOnly);assert.strictEqual(restored.size,stable.size);assert.strictEqual(restored.sector,stable.sector);
+    const mounted=mount(vhdPath,true);state=await q.load();
+    const restored=state.disks.find(d=>d.number===mounted.number&&d.bus==='File Backed Virtual');assert.ok(restored);assert.ok(restored.readOnly);assert.strictEqual(restored.size,stable.size);assert.strictEqual(restored.sector,stable.sector);
     const fd=fs.openSync(`\\\\.\\PhysicalDrive${restored.number}`,'r');
     try{const hash=require('crypto').createHash('sha256'),buf=Buffer.alloc(M);for(let pos=0;pos<restored.size;pos+=M){const n=Math.min(M,restored.size-pos);assert.strictEqual(fs.readSync(fd,buf,0,n,pos),n);hash.update(buf.subarray(0,n));}assert.strictEqual(hash.digest('hex'),im.sha256);}
     finally{fs.closeSync(fd);}
     same('T');
-  }finally{diskpart([`select vdisk file="${vhdPath}"`,'detach vdisk']);}
+  }finally{unmount(vhdPath);}
   fs.unlinkSync(vhdPath);fs.unlinkSync(clone.manifest);fs.unlinkSync(imagePath);fs.unlinkSync(im.manifest);
-  diskpart([`select vdisk file="${files[4]}"`,'attach vdisk']);state=await q.load();
+  mount(files[4]);state=await q.load();
   const originalVhd=testDisk(SIZES[4]);if(originalVhd.readOnly)diskpart([`select disk ${originalVhd.number}`,'attributes disk clear readonly']);state=await q.load();
 
   console.log('zmniejszanie i powiększanie');
@@ -185,6 +198,7 @@ const diskpart = (lines) => {
   await assert.rejects(disks.checkConvert({ type: 'convert', mode: 'system', disk: d.number, diskSize: d.size, serial: d.serial || '' }), (e) => { console.log('  ', e.message); return /MBR2GPT/.test(e.message); });
   console.log('Operacje na VHD: OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => {
-  files.forEach((f) => { try { diskpart([`select vdisk file="${f}"`, 'detach vdisk']); fs.unlinkSync(f); } catch { /* sprzątanie */ } });
+  for(const f of [...attached.keys(),...files]){try{unmount(f);if(files.includes(f)&&fs.existsSync(f))fs.unlinkSync(f);}catch(e){console.warn('Sprzątanie VHD:',f,e.message);}}
+  try{fs.rmSync(testDir,{recursive:true,force:true});}catch{};
 });
 
