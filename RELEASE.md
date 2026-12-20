@@ -1,3 +1,11 @@
+## 0.3.14 – diagnostyka i odczyt powierzchni
+
+- Nowe menu dysku: liczniki kondycji Windows Storage (temperatura, zużycie, czas pracy, błędy), bez udawania pełnego raportu SMART/NVMe, gdy sterownik nie udostępnia danych.
+- Szybki skan próbkowy lub pełny sekwencyjny test odczytu, pasek postępu, zatrzymanie po bieżącym odczycie, raportowanie zakresu błędu bez ponawiania. Brak zapisu na wybranym dysku.
+- Otwieranie zamontowanej partycji w Eksploratorze po ponownej identyfikacji.
+- Testy jednostkowe danych diagnostycznych, przerwania, pełnego i próbkowego odczytu, testy interfejsu oraz VHD. Nie oznacza to sprawdzenia wszystkich modeli fizycznych dysków.
+- Klonowanie, przesuwanie i odzyskiwanie pozostają w planie. Najpierw zabezpiecz dane; długie testy odczytu mogą obciążyć uszkodzony nośnik.
+
 ## 0.3.13 – menu kontekstowe i diagnostyka
 
 - Prawy przycisk na mapie dysków, w tabeli, na dysku i na wolnym miejscu; menu klawiaturowe Shift+F10, obsługa jasnego i ciemnego motywu.

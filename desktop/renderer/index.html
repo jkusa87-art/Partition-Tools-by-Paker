@@ -42,6 +42,16 @@
   </main>
   <div id="contextMenu" role="menu" aria-label="Operacje dyskowe" hidden></div>
   <dialog id="checkDialog"><h3 id="checkTitle"></h3><p id="checkOut"></p><div class="row"><button id="checkClose">Zamknij</button></div></dialog>
+  <dialog id="healthDialog"><h3 id="healthTitle"></h3><div id="healthOut" aria-live="polite"></div><p class="note">Liczniki dostarczane przez Windows zależą od dysku i sterownika. Nie są kompletnym raportem SMART/NVMe.</p><div class="row"><button id="healthClose">Zamknij</button></div></dialog>
+  <dialog id="scanDialog">
+    <h3 id="scanTitle"></h3>
+    <p>Test odczytu nie zapisuje danych na dysku. Długi test może obciążyć uszkodzony nośnik. Najpierw zabezpiecz ważne dane.</p>
+    <label><input type="radio" name="scanMode" value="quick" checked> Szybki test próbkowy (do 32 MB)</label>
+    <label><input type="radio" name="scanMode" value="full"> Pełny odczyt dysku (może trwać wiele godzin)</label>
+    <progress id="scanProgress" max="100" value="0" aria-label="Postęp testu odczytu"></progress>
+    <div id="scanStats" class="note" aria-live="polite"></div><div id="scanResult" aria-live="polite"></div>
+    <div class="row"><button id="scanClose">Zamknij</button><button id="scanCancel" hidden>Zatrzymaj</button><button id="scanStart" class="dark">Rozpocznij test</button></div>
+  </dialog>
   <dialog id="opd">
     <h3 id="opTitle"></h3><div id="opBody"></div><div id="opErr" class="err"></div>
     <div class="row"><button id="opCancel">Anuluj</button><button id="opOk" class="dark">Dodaj do kolejki</button></div>

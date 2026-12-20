@@ -60,6 +60,18 @@ const diskpart = (lines) => {
   const gd = testDisk(SIZES[0]);
   const inspected = await disks.checkTable({disk:gd.number, serial:gd.serial,uniqueId:gd.uniqueId,size:gd.size});
   assert.strictEqual(inspected.style, 'GPT'); same('T');
+  console.log('liczniki kondycji i test odczytu VHD');
+  const target={disk:gd.number,serial:gd.serial,uniqueId:gd.uniqueId,size:gd.size};
+  const health=await disks.checkHealth(target);
+  assert.strictEqual(typeof health.available,'boolean'); assert.ok(health.counters && typeof health.counters==='object');
+  // Virtual disks often do not expose SMART; that must be reported honestly.
+  const scan=await disks.scanDisk(target,'quick',new AbortController().signal);
+  assert.strictEqual(scan.status,'completed',JSON.stringify(scan)); assert.strictEqual(scan.blocksRead,32); assert.ok(scan.readBytes<gd.size); same('T');
+  const stopped=new AbortController(); stopped.abort();
+  assert.strictEqual((await disks.scanDisk(target,'full',stopped.signal)).status,'cancelled');
+  assert.strictEqual(await disks.browseVolume({...target,offset:start,letter:'T'}),'T:\\');
+  same('T');
+
 
   console.log('zmniejszanie i powiększanie');
   await apply(SIZES[0], [{ type: 'resize', offset: start, newSize: 300 * M }]);

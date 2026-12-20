@@ -10,8 +10,9 @@ const convert = require('./lib/convert');
 
 const journalPath = () => path.join(app.getPath('userData'), 'operations.jsonl');
 const queue = createQueue({ read: disks.listDisks, execute: disks.execute, journal: createJournal(journalPath) });
-let restoring = false, inspecting = false;
-function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywracanie tablicy partycji.'); }
+let restoring = false, inspecting = false, scanController = null;
+function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywracanie lub diagnostyka dysku.'); }
+function diagnosticGuard() { noRestore(); if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.'); }
 
 // kopie tablic partycji sprzed konwersji
 const backups = () => path.join(app.getPath('documents'), 'Partition Tools - kopie');
@@ -34,7 +35,7 @@ function createWindow() {
   win.on('close', (e) => {
     if (!queue.busy && !restoring && !inspecting) return;
     e.preventDefault();
-    dialog.showMessageBox(win, { type: 'warning', message: 'Trwa zmiana na dysku. Zamknięcie programu lub wyłączenie komputera może uszkodzić dane.' });
+    dialog.showMessageBox(win, { type: 'warning', message: inspecting ? 'Trwa diagnostyka. Poczekaj lub zatrzymaj skanowanie.' : 'Trwa zmiana na dysku. Zamknięcie programu lub wyłączenie komputera może uszkodzić dane.' });
   });
   win.on('closed', () => { win = null; });
 }
@@ -45,13 +46,27 @@ ipcMain.handle('queue:add', (_e, op) => { noRestore(); return keep(queue.add(op)
 ipcMain.handle('queue:undo', () => { noRestore(); return keep(queue.undo()); });
 ipcMain.handle('queue:clear', () => { noRestore(); return keep(queue.clear()); });
 ipcMain.handle('queue:run', async (_e, confirm) => { noRestore(); return keep({...await queue.run(confirm, (p) => { if (win && !win.isDestroyed()) win.webContents.send('queue:progress', p); }), journalPath: journalPath() }); });
-ipcMain.handle('part:size', (_e, { disk, partition }) => disks.supportedSize(disk, partition));
+ipcMain.handle('part:size', (_e, { disk, partition }) => { noRestore(); return disks.supportedSize(disk, partition); });
 ipcMain.handle('convert:check', (_e, op) => { noRestore(); return queue.check(op, disks.checkConvert); });
 ipcMain.handle('table:check', async (_e, target) => {
-  noRestore();
-  if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.');
+  diagnosticGuard();
   inspecting = true;
   try { return await disks.checkTable(target); } finally { inspecting = false; }
+});
+ipcMain.handle('disk:health', async (_e,target) => {
+  diagnosticGuard(); inspecting=true;
+  try { return await disks.checkHealth(target); } finally { inspecting=false; }
+});
+ipcMain.handle('disk:scan', async (_e,{target,mode}) => {
+  diagnosticGuard(); inspecting=true; scanController=new AbortController();
+  try { return await disks.scanDisk(target,mode,scanController.signal,p=>{if(win&&!win.isDestroyed()) win.webContents.send('scan:progress',p);}); }
+  finally { scanController=null; inspecting=false; }
+});
+ipcMain.handle('scan:cancel', () => { scanController?.abort(); });
+ipcMain.handle('volume:browse', async (_e,target) => {
+  diagnosticGuard(); inspecting=true;
+  try { const folder=await disks.browseVolume(target); const error=await shell.openPath(folder); if(error) throw new Error(error); return true; }
+  finally { inspecting=false; }
 });
 ipcMain.handle('table:restore', async () => {
   if (queue.busy || restoring || inspecting || last?.ops.length) throw new Error('Trwa wykonywanie operacji.');

@@ -130,18 +130,49 @@ async function restoreBackup(text) {
   return d.number;
 }
 
-async function checkTable(target) {
-  const snapshot = await listDisks();
+// A diagnostic target is always re-resolved from fresh Windows inventory, never from a caller-supplied path.
+function resolveTarget(snapshot, target) {
   if (snapshot.errors.length) throw new Error('Odczyt dysków jest niekompletny.');
   if (snapshot.demo) throw new Error('Tryb demo: nie odczytuję sektorów prawdziwego dysku.');
+  if (!Number.isSafeInteger(target?.disk) || target.disk < 0 || !Number.isSafeInteger(target?.size)) throw new Error('Nieprawidłowy dysk.');
   const d = snapshot.disks.find(x => x.number === target.disk);
   const key = target.uniqueId ? 'uniqueId' : 'serial';
-  if (!d || !target[key] || d[key] !== target[key] || d.size !== target.size || snapshot.disks.filter(x => x[key] === target[key]).length !== 1) throw new Error('Nie można potwierdzić tożsamości dysku.');
+  if (!d || typeof target[key] !== 'string' || !target[key].trim() || d[key] !== target[key] || d.size !== target.size || snapshot.disks.filter(x => x[key] === target[key]).length !== 1) throw new Error('Nie można potwierdzić tożsamości dysku.');
+  return d;
+}
+async function checkHealth(target) {
+  const d=resolveTarget(await listDisks(),target);
+  const health=require('./health');
+  try { return health.parseResult(JSON.parse(await powershell(health.makeScript(d),45000))); }
+  catch(e) { return {available:false,counters:{},reason:String(e.message||e).slice(0,500)}; }
+}
+async function scanDisk(target,mode,signal,progress) {
+  const d=resolveTarget(await listDisks(),target);
+  if(d.offline) throw new Error('Dysk jest offline.');
+  const surface=require('./surface'); surface.plan(d.size,d.sector,mode);
+  if(signal?.aborted) return {mode,status:'cancelled',diskSize:d.size,readBytes:0,plannedBytes:surface.plan(d.size,d.sector,mode).bytes,blocksRead:0,elapsedMs:0};
+  const file=await require('node:fs/promises').open(`\\\\.\\PhysicalDrive${d.number}`,'r');
+  let result;
+  try {
+    const buffer=Buffer.alloc(surface.BLOCK);
+    result=await surface.scanSurface({size:d.size,sector:d.sector,mode,signal,progress,read:async(offset,length)=>(await file.read(buffer,0,length,offset)).bytesRead});
+  } finally { await file.close(); }
+  if(result.status==='completed') { try { resolveTarget(await listDisks(),target); } catch(e) { result={...result,status:'identity-changed',error:String(e.message||e)}; } }
+  return result;
+}
+async function browseVolume(target) {
+  const d=resolveTarget(await listDisks(), target);
+  const p=d.partitions.find(p=>p.offset===target.offset && p.letter===target.letter);
+  if(d.offline || !p || !/^[A-Z]$/.test(p.letter||'') || p.hidden) throw new Error('Wolumin nie jest dostępny.');
+  return `${p.letter}:\\`;
+}
+async function checkTable(target) {
+  const d = resolveTarget(await listDisks(), target);
   if (d.offline || !['GPT','MBR'].includes(d.style)) throw new Error('Dysk jest offline lub nie ma obsługiwanej tablicy.');
   const file = require('./convert').openDisk(`\\\\.\\PhysicalDrive${d.number}`, d.sector, 'r');
   try { return require('./diagnostics').inspectTable(d, (lba, count) => file.read(lba, count)); }
   finally { file.close(); }
 }
 
-module.exports = { listDisks, supportedSize, checkTable, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
+module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
 
