@@ -91,6 +91,14 @@
     <div id="vhdStats" class="note" aria-live="polite"></div><div id="vhdResult" aria-live="polite"></div>
     <div class="row"><button id="vhdClose">Zamknij</button><button id="vhdCancel" hidden>Zatrzymaj</button><button id="vhdStart" class="dark">Wybierz RAW i utwórz VHD</button></div>
   </dialog>
+  <dialog id="restorePlanDialog">
+    <h3 id="restorePlanTitle">Sprawdź plan przywracania RAW</h3>
+    <p>Potwierdź zgodność obrazu i dysku docelowego. Program sprawdzi pojemność, geometrię, stan offline, tablicę partycji, tożsamość urządzenia oraz raport SHA-256.</p>
+    <p class="hint">Tylko odczyt. Ta wersja nie zapisuje obrazu na dysku fizycznym. Dysk RAW może nadal zawierać dane; nie czyść go na potrzeby testu.</p>
+    <progress id="restorePlanProgress" max="100" value="0" aria-label="Weryfikacja SHA-256"></progress>
+    <div id="restorePlanStatus" aria-live="polite"></div><div id="restorePlanInfo"></div><ul id="restorePlanReasons"></ul>
+    <div class="row"><button id="restorePlanClose">Zamknij</button><button id="restorePlanCancel" hidden>Zatrzymaj</button><button id="restorePlanStart" class="dark">Wybierz obraz i sprawdź</button></div>
+  </dialog>
   <dialog id="opd">
     <h3 id="opTitle"></h3><div id="opBody"></div><div id="opErr" class="err"></div>
     <div class="row"><button id="opCancel">Anuluj</button><button id="opOk" class="dark">Dodaj do kolejki</button></div>

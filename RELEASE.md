@@ -1,3 +1,10 @@
+## 0.3.18 – sprawdzenie planu przywracania RAW
+
+- Nowe menu dysku: kontrola zgodności źródłowego obrazu RAW z dyskiem docelowym, stanu offline, rozmiaru sektora, pojemności i sumy SHA-256. Natywne dane uchwytu Windows (tylko odczyt) uzupełniają kontrolę tożsamości.
+- Chroni dyski systemowe; jawnie informuje, co blokuje plan. Nie czyści ani nie formatuje dysku. Nawet po zaliczeniu kontroli zapis na fizyczny dysk jest **niedostępny**.
+- Przygotowany i przetestowany na plikach silnik sektorowy: weryfikacja przed zapisem, wymagane kontrole tożsamości, dziennik, postęp, pełny odczyt weryfikacyjny oraz oznaczenie niepewnej częściowej operacji. Natywny zapis nie jest jeszcze podłączony.
+- Testy odczytu uchwytu i planowania na izolowanych dyskach VHD; brak testów na fizycznych dyskach użytkowników.
+
 ## 0.3.17 – odtwarzanie obrazu do nowego wirtualnego dysku VHD
 
 - Konwersja RAW `.img` z prawidłowym raportem SHA-256 Paker do nowego stałorozmiarowego `.vhd`. Sektor 512 B, 3 MiB–2040 GiB, lokalny wolumin NTFS; bez nadpisywania ani montowania.

@@ -102,6 +102,20 @@ const diskpart = (lines) => {
   assert.strictEqual(info.hashStatus,'match');assert.strictEqual(info.sha256,im.sha256);assert.strictEqual(info.sector,stable.sector);
   assert.strictEqual(info.layout.style,stable.style);assert.strictEqual(info.layout.parts.length,stable.segments.filter(s=>!s.free).length);
   const preview=await reader.readHex(imagePath,info.fingerprint,0);assert.strictEqual(preview.length,512);assert.ok(preview.hex.includes('000000000000'));
+  console.log('natywny odczyt uchwytu i plan przywracania na oddzielnym VHD offline');
+  const probe=await disks.nativeProbeDisk(sourceTarget);assert.strictEqual(probe.number,stable.number);assert.strictEqual(probe.size,stable.size);assert.strictEqual(probe.sector,stable.sector);assert.strictEqual(probe.readOnly,true);
+  const planFile=path.join(testDir,'restore-plan-target.vhd');
+  try{
+    diskpart([`create vdisk file="${planFile}" maximum=${SIZES[4]} type=expandable`]);const targetMount=mount(planFile);
+    const real=fs.realpathSync.native(planFile);
+    ps(`$d=@(Get-DiskImage -ImagePath ${quote(real)} -StorageType VHD | Get-Disk); if($d.Count -ne 1 -or $d[0].Number -ne ${targetMount.number} -or [string]$d[0].BusType -ne 'File Backed Virtual' -or $d[0].Size -ne ${SIZES[4]*M}){throw 'Niezgodny cel testowy'}; Set-Disk -Number $d[0].Number -IsOffline $true`);
+    state=await q.load();const targetDisk=state.disks.find(d=>d.number===targetMount.number&&d.bus==='File Backed Virtual'&&d.size===SIZES[4]*M);assert.ok(targetDisk);assert.ok(targetDisk.offline);assert.strictEqual(targetDisk.style,'RAW');
+    const targetPlan={disk:targetDisk.number,size:targetDisk.size,serial:targetDisk.serial,uniqueId:targetDisk.uniqueId};
+    const checked=await disks.inspectRestorePlan(targetPlan,imagePath,new AbortController().signal);assert.strictEqual(checked.writeEnabled,false);assert.strictEqual(checked.source.hashStatus,'match');assert.ok(checked.native,JSON.stringify(checked));assert.strictEqual(checked.native.offline,true);assert.strictEqual(checked.native.readOnly,false);assert.strictEqual(checked.native.size,targetDisk.size);
+    assert.ok(checked.status==='checked'||checked.status==='blocked');if(checked.status==='blocked')assert.ok(checked.reasons.every(x=>x==='IDENTITY'),JSON.stringify(checked));
+    state=await q.load();assert.strictEqual(state.disks.find(d=>d.number===targetDisk.number).style,'RAW');assert.ok(state.disks.find(d=>d.number===targetDisk.number).offline);
+    assert.ok(fs.readFileSync('R:\\image-test.bin').equals(Buffer.alloc(M,0x71)));same('T');
+  }finally{unmount(planFile);if(fs.existsSync(planFile))fs.unlinkSync(planFile);state=await q.load();}
   console.log('przywrócenie RAW do nowego VHD i odczyt tylko do odczytu po dołączeniu przez Windows');
   const fixed=require('../desktop/lib/fixed-vhd'),vhdPath='T:\\paker-restored.vhd';
   const prepared=await fixed.prepareSource(imagePath);const clone=await disks.convertToVhd(imagePath,vhdPath,prepared,new AbortController().signal);

@@ -61,6 +61,13 @@ Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obsz
 - Można dołączyć VHD ręcznie w Windows w trybie [tylko do odczytu](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/attach-vdisk). Oryginał i VHD mają te same identyfikatory tablicy/partycji; przed dołączeniem kopii najlepiej odłączyć oryginał. Nie gwarantujemy rozruchu Windows z VHD. Obraz może zawierać prywatne lub usunięte dane.
 - Testy obejmują stopkę VHD, pełne porównanie SHA-256, przerwanie, kolizję nazw, błędne raporty, nieobsługiwaną geometrię, zmianę pliku oraz dołączenie powstałego VHD w Windows wyłącznie do odczytu na izolowanych dyskach wirtualnych.
 
+## Kontrola planu przywracania dysku (0.3.18)
+- W menu dysku: **Sprawdź plan przywracania RAW**. Wstępna kontrola wyłącznie do odczytu; brak fizycznego zapisu. Porównuje pojemność, sektor logiczny, stan offline, RAW bez partycji i blokuje systemowe oraz tylko do odczytu nośniki. RAW nie jest dowodem braku danych – nie czyść dysku w celu wykonania testu.
+- Na kwalifikującym się celu ponownie liczy SHA-256 całego obrazu z raportem Paker, analizuje podstawową tablicę partycji i sprawdza aktualny odczyt Windows. Raport nie jest podpisany; nie zastępuje kopii ważnych plików.
+- Natywna diagnostyka otwiera uchwyt `PhysicalDriveN` wyłącznie z `GENERIC_READ`, korzysta z kontrolnych IOCTL Windows dla numeru urządzenia, długości, geometrii, atrybutów offline i read-only, numeru seryjnego oraz GUID (gdy sterownik je udostępnia). Brak danych, niezgodność, nieunikalny cel lub zmiana tożsamości blokuje plan. Numer urządzenia może się zmienić po odłączeniu. Nawet zaliczony plan nie upoważnia do fizycznego zapisu.
+- Silnik sektorowego przywracania jest testowany na zwykłych plikach: pełna weryfikacja źródła **przed pierwszym zapisem**, wymagane kontrolery tożsamości, trwały wpis przed zapisem, kontrola zapisu i odczyt weryfikacyjny; przerwanie po próbie zapisu oznacza potencjalnie zmieniony cel, bez automatycznego rollbacku. Nie jest podłączony do fizycznego zapisu w interfejsie.
+- Testy izolowane VHD Windows sprawdzają faktyczne odczyty uchwytów urządzeń i plan dla oddzielnego VHD offline. Kolejny etap to natywna obsługa stałego uchwytu zapisu, ścisła weryfikacja i testy na VHD przed dopuszczeniem rzeczywistych nośników.
+
 ## Plan funkcjonalny – narzędzie serwisowe klasy DiskGenius
 - P0: menu, obsługa błędów, bezpieczna identyfikacja dysków, VHD i testy interfejsu.
 - P1: przesuwanie, dzielenie i łączenie partycji, zmiana rozmiaru z wolnym miejscem przed partycją, tryb offline/WinPE; klonowanie dysków i partycji oraz migracja Windows; obrazy i weryfikacja kopii.
