@@ -503,14 +503,22 @@
   $('#readerClose').onclick=()=>$('#readerDialog').close();
   $('#readerDialog').addEventListener('cancel',e=>{if(readerRunning||readerHexRunning)e.preventDefault();});
   $('#readerDialog').addEventListener('close',()=>{readerReset();void window.paker.closeInspect().catch(()=>{});});
-  let vhdRunning=false;
-  $('#btnVhd').onclick=()=>{if(loading||adding)return;$('#vhdProgress').value=0;$('#vhdResult').textContent='';$('#vhdStats').textContent='';$('#vhdDialog').showModal();};
+  let vhdRunning=false,vhdScope='disk';
+  function openVhd(scope){
+    if(loading||adding||vhdRunning)return;vhdScope=scope;const p=scope==='partition';
+    $('#vhdTitle').textContent=p?'Przywróć .pimg do nowego dysku danych VHD':'Przywróć obraz do nowego dysku VHD';
+    $('#vhdIntro').textContent=p?'Tylko zwykła partycja MBR/NTFS, sektor 512 B, prawidłowy raport SHA-256. Powstaje nowy VHD z jedną partycją i nową sygnaturą dysku.':'Utwórz wirtualny dysk VHD z obrazu RAW i prawidłowego raportu SHA-256 Paker. Dane zostaną ponownie odczytane i zweryfikowane przed udostępnieniem pliku.';
+    $('#vhdHint').textContent=p?'Bez montowania, nadpisywania, rozruchu i odszyfrowywania. Odłącz oryginalny dysk i dołącz nowy VHD tylko do odczytu.':'Program nie montuje VHD i niczego nie nadpisuje. VHD zawiera identyfikatory źródłowych partycji; dołączaj go tylko do odczytu, najlepiej po odłączeniu oryginalnego dysku. Nie jest to migracja działającego Windows.';
+    $('#vhdStart').textContent=p?'Wybierz .pimg i utwórz VHD':'Wybierz RAW i utwórz VHD';
+    $('#vhdProgress').value=0;$('#vhdResult').textContent='';$('#vhdStats').textContent='';$('#vhdDialog').showModal();
+  }
+  $('#btnVhd').onclick=()=>openVhd('disk');$('#btnPimgVhd').onclick=()=>openVhd('partition');
   function vhdProgress(p){if(!vhdRunning||!p.size)return;const percent=(p.copied+p.verified)/(2*p.size)*100;$('#vhdProgress').value=percent;const stage=p.phase==='verify'?'Weryfikacja SHA-256':'Kopiowanie sektorów';const done=p.phase==='verify'?p.verified:p.copied;$('#vhdStats').textContent=`${stage}: ${fb(done)} / ${fb(p.size)} (${(done/p.size*100).toFixed(1)}%)`;}
   window.paker.onVhdProgress(vhdProgress);
   const vhdLine=value=>{const p=document.createElement('p');p.textContent=value;$('#vhdResult').append(p);};
   $('#vhdStart').onclick=async()=>{
-    if(vhdRunning)return;vhdRunning=true;$('#vhdStart').disabled=true;$('#vhdClose').disabled=true;$('#vhdCancel').hidden=false;$('#vhdCancel').disabled=false;$('#vhdProgress').value=0;$('#vhdResult').textContent='Wybierz obraz .img';$('#vhdStats').textContent='';
-    try{const r=await window.paker.convertVhd();vhdProgress(r);
+    if(vhdRunning)return;vhdRunning=true;$('#vhdStart').disabled=true;$('#vhdClose').disabled=true;$('#vhdCancel').hidden=false;$('#vhdCancel').disabled=false;$('#vhdProgress').value=0;$('#vhdResult').textContent=vhdScope==='partition'?'Wybierz obraz .pimg':'Wybierz obraz .img';$('#vhdStats').textContent='';
+    try{const r=await window.paker.convertVhd(vhdScope);vhdProgress(r);
       if(r.status==='completed'){$('#vhdResult').textContent='Dysk VHD utworzony i zweryfikowany.';vhdLine(r.file);vhdLine('SHA-256 danych: '+r.payloadSha256);vhdLine('SHA-256 pliku VHD: '+r.sha256);if(r.manifest)vhdLine(r.manifest);for(const w of r.warnings||[])vhdLine(w);}
       else if(r.status==='no-file')$('#vhdResult').textContent='Anulowano wybór pliku.';
       else{$('#vhdResult').textContent=r.status==='cancelled'?'Tworzenie VHD przerwane.':'Nie ukończono VHD.';if(r.partial)vhdLine('Niepełny plik: '+r.partial);if(r.uncertainFile)vhdLine('Nie używaj pliku bez ponownej weryfikacji: '+r.uncertainFile);if(r.error)vhdLine(r.error);}

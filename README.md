@@ -55,6 +55,12 @@ Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obsz
 - `.pimg` nie jest obrazem całego dysku ani dyskiem rozruchowym; nie zmieniaj rozszerzenia na `.img`. Dotychczasowy analizator RAW i RAW→VHD nie obsługują tego formatu. Nie ma VSS, automatycznego doboru partycji systemowych, odtwarzania partycji, klonowania, odzyskiwania plików ani gwarancji rozruchu.
 - Testy jednostkowe na plikach kontrolnych sprawdzają GPT/MBR, sektor 512/4096, wybór zakresów, pełne porównanie danych i sum, anulowanie, błąd I/O, kolizję, pojemność i zmianę układu; test Windows używa oddzielnych VHD i porównuje zakres obrazu z kopią całego dysku. Pełny test VM/BitLocker/4Kn, odłączenie podczas operacji i symulacja zaniku zasilania pozostają przed dalszym rozszerzeniem zakresu.
 
+## Odczyt danych z obrazu .pimg przez nowy VHD (0.3.21)
+- Oddzielna funkcja **PIMG → VHD…** przyjmuje wyłącznie zapisane obrazy .pimg zwykłych partycji danych MBR typu 0x07 z NTFS, sektorem 512 B, prawidłowym raportem SHA-256 i zgodnym sektorem startowym NTFS. GPT, 4Kn, BitLocker, exFAT oraz nierozpoznane lub niespójne metadane są blokowane.
+- Tworzy wyłącznie nowy plik stałego VHD na lokalnym podstawowym woluminie NTFS. Zachowuje offset i bajty partycji, dodaje nową sygnaturę MBR, nie oznacza partycji jako aktywnej i nie zapisuje na dysku fizycznym. Pusta przestrzeń w VHD jest zapisywana zerami; plik może być znacznie większy od .pimg, jeśli oryginalna partycja znajdowała się daleko od początku dysku.
+- Sprawdzamy ponownie identyfikatory źródłowego pliku i miejsca docelowego, SHA-256 zakresu danych oraz całego nowego VHD; format raportu `paker-partition-vhd-v1` jest odrębny. Żadnego automatycznego montowania ani nadpisywania. Przed ręcznym dołączeniem VHD odłącz oryginał i użyj trybu tylko do odczytu.
+- Nie jest to migracja systemu, odzyskiwanie usuniętych plików ani kontrola spójności NTFS. VSS, przywracanie na dowolny nośnik, GPT/4Kn i wersje rozruchowe pozostają poza tym etapem.
+
 ## Analiza i odczyt obrazu RAW (0.3.16)
 - Przycisk **Otwórz obraz RAW…** otwiera ukończone pliki `.img` wyłącznie w trybie odczytu, bez montowania ich przez system. Wybierz 512 lub 4096 B, albo automatycznie rozmiar sektora z raportu; bez poprawnego raportu domyślnie przyjmujemy 512 B.
 - Podgląd podstawowej MBR (w tym łańcucha EBR) lub podstawowej GPT z zakresami partycji, rozmiarem i LBA. Odrzuca nieprawidłowe granice, nakładanie i odczyty poza plikiem. Nie weryfikuje pełnego systemu plików ani zapasowej GPT.
