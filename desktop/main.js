@@ -74,6 +74,15 @@ ipcMain.handle('disk:image', async (_e,target) => {
     return await disks.imageDisk(target,pick.filePath,imageController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('image:progress',p);});
   } finally {imageController=null;inspecting=false;}
 });
+ipcMain.handle('disk:partition-image',async(_e,{target,selection})=>{
+  diagnosticGuard();inspecting=true;imageController=new AbortController();
+  try{
+    if(!Number.isSafeInteger(target?.disk)||target.disk<0||!Array.isArray(selection)||!selection.length)throw Error('Wybierz partycje do skopiowania.');
+    const pick=await dialog.showOpenDialog(win,{properties:['openDirectory'],defaultPath:app.getPath('documents')});
+    if(pick.canceled||!pick.filePaths[0])return {status:'no-file'};
+    return await disks.imagePartitions(target,selection,pick.filePaths[0],imageController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('image:progress',p);});
+  }finally{imageController=null;inspecting=false;}
+});
 ipcMain.handle('image:cancel',()=>{ imageController?.abort(); });
 
 function readerGuard() { noRestore(); if (queue.busy || last?.ops.length) throw Error('Najpierw zastosuj lub wyczyść pozostałe.'); }

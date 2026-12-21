@@ -63,6 +63,21 @@
     <div id="imageStats" class="note" aria-live="polite"></div><div id="imageResult" aria-live="polite"></div>
     <div class="row"><button id="imageClose">Zamknij</button><button id="imageCancel" hidden>Zatrzymaj</button><button id="imageStart" class="dark">Wybierz plik i utwórz obraz</button></div>
   </dialog>
+  <dialog id="partitionImageDialog">
+    <h3>Obrazy wybranych partycji</h3>
+    <p id="partitionImageTitle"></p>
+    <p>Wybierz partycje. Każda kopia .pimg zawiera wyłącznie sektory partycji, bez tablicy całego dysku.</p>
+    <p class="note">Tylko wirtualne dyski GPT/MBR offline lub tylko do odczytu. Bez VSS, odszyfrowywania, przywracania ani gwarancji rozruchu.</p>
+    <p class="note">Plik obrazu może zawierać prywatne lub usunięte dane. Raport zawiera identyfikatory źródła. Nie udostępniaj ich bez potrzeby.</p>
+    <div class="partition-image-list"><table>
+      <thead><tr><th>Partycja</th><th>System plików</th><th>Rozmiar</th><th>Zajęte</th><th>Wolne</th><th>LBA</th></tr></thead>
+      <tbody id="partitionImageList"></tbody>
+    </table></div>
+    <p id="partitionImageSize" aria-live="polite"></p>
+    <progress id="partitionImageProgress" max="100" value="0" aria-label="Postęp tworzenia obrazu"></progress>
+    <div id="partitionImageStats" class="note" aria-live="polite"></div><div id="partitionImageResult" aria-live="polite"></div>
+    <div class="row"><button id="partitionImageClose">Zamknij</button><button id="partitionImageCancel" hidden>Zatrzymaj</button><button id="partitionImageStart" class="dark" disabled>Wybierz folder na innym NTFS</button></div>
+  </dialog>
   <dialog id="readerDialog">
     <h3>Analiza obrazu RAW (tylko odczyt)</h3>
     <p>Odczytaj tablicę partycji i dane HEX bez montowania obrazu oraz bez zapisywania do niego.</p>

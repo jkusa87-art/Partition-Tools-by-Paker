@@ -102,6 +102,23 @@ const diskpart = (lines) => {
   assert.strictEqual(info.hashStatus,'match');assert.strictEqual(info.sha256,im.sha256);assert.strictEqual(info.sector,stable.sector);
   assert.strictEqual(info.layout.style,stable.style);assert.strictEqual(info.layout.parts.length,stable.segments.filter(s=>!s.free).length);
   const preview=await reader.readHex(imagePath,info.fingerprint,0);assert.strictEqual(preview.length,512);assert.ok(preview.hex.includes('000000000000'));
+  console.log('obrazy wybranych partycji MBR z oddzielnego VHD tylko do odczytu');
+  const range=stable.segments.find(p=>p.letter==='R');
+  assert.ok(range);
+  const scope={...sourceTarget,sector:stable.sector,style:stable.style};
+  // Explicitly check that only a different virtual test disk is used as the output.
+  await assert.rejects(disks.imagePartitions(scope,[range],'R:\\',new AbortController().signal),/inny dysk/);
+  const batch=await disks.imagePartitions(scope,[range],'T:\\',new AbortController().signal);
+  try{
+    assert.strictEqual(batch.status,'completed',JSON.stringify(batch));assert.strictEqual(batch.results.length,1);
+    const item=batch.results[0],manifest=JSON.parse(fs.readFileSync(item.manifest,'utf8'));
+    assert.strictEqual(manifest.format,'paker-raw-partition-v1');assert.strictEqual(manifest.source.partition.offset,range.offset);
+    assert.strictEqual(manifest.source.partition.size,range.size);
+    const partition=fs.readFileSync(item.file),raw=fs.readFileSync(imagePath);
+    assert.ok(partition.equals(raw.subarray(range.offset,range.offset+range.size)));
+    assert.strictEqual(require('crypto').createHash('sha256').update(partition).digest('hex'),item.sha256);
+    assert.ok(fs.readFileSync('R:\\image-test.bin').equals(Buffer.alloc(M,0x71)));same('T');
+  }finally{if(batch.folder)fs.rmSync(batch.folder,{recursive:true,force:true});}
   console.log('natywny odczyt uchwytu i plan przywracania na oddzielnym VHD offline');
   const probe=await disks.nativeProbeDisk(sourceTarget);assert.strictEqual(probe.number,stable.number);assert.strictEqual(probe.size,stable.size);assert.strictEqual(probe.sector,stable.sector);assert.strictEqual(probe.readOnly,true);
   const planFile=path.join(testDir,'restore-plan-target.vhd');

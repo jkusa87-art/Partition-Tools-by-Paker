@@ -74,6 +74,8 @@
       diskActions.push(item('convert', `Konwertuj dysk na ${to}`, d.locks?.convert || ((d.boot || d.system) && to === 'MBR' ? 'Dysku systemowego nie można konwertować na MBR.' : null)));
       diskActions.push(item('tablecheck', 'Sprawdź tablicę partycji', data.ops.length ? 'Najpierw zastosuj lub wyczyść pozostałe.' : d.offline ? 'Dysk jest offline.' : data.errors?.length ? 'Odczyt dysków jest niekompletny. Odśwież listę.' : null));
     }
+    const virtualImageLock=diagLock || (d.boot||d.system||d.segments.some(p=>p.boot||p.system) ? 'Nie można tworzyć obrazu aktywnego dysku systemowego.' : !d.offline&&!d.readOnly ? 'Źródło musi być offline lub tylko do odczytu.' : null) || (d.bus!=='File Backed Virtual'||!['GPT','MBR'].includes(d.style)||!d.segments.some(p=>!p.free)||d.segments.some(p=>!p.free&&(p.logical||!['data','efi','msr','recovery','linux'].includes(p.kind))) ? 'Obrazy partycji: wymagany podstawowy dysk wirtualny GPT/MBR.' : null);
+    diskActions.push(item('partimage','Obrazy wybranych partycji',virtualImageLock));
     diskActions.push(item('image','Utwórz obraz dysku (SHA-256)',diagLock || (d.boot||d.system||d.segments.some(p=>p.boot||p.system) ? 'Nie można tworzyć obrazu aktywnego dysku systemowego.' : !d.offline&&!d.readOnly ? 'Źródło musi być offline lub tylko do odczytu.' : null)));
     diskActions.push(item('restoreplan','Sprawdź plan przywracania RAW',diagLock || (d.boot||d.system||d.segments.some(p=>p.boot||p.system) ? 'Dysk systemowy jest chroniony.' : null)));
     if (kind === 'disk') return diskActions;
@@ -83,6 +85,7 @@
     else if (s) for (const [id, label] of Object.entries(ACTIONS)) partitionActions.push(item(id, label, s.locks?.[id]));
     if (s && !s.free && !s.pending && s.letter && !s.hidden) partitionActions.push(item('browse','Otwórz w Eksploratorze',diagLock || (d.offline ? 'Dysk jest offline.' : null)));
     if (s && !s.free && !s.pending && s.volume?.fs === 'NTFS') partitionActions.push(item('sizecheck', 'Sprawdź, ile da się zmniejszyć', null));
+    if(kind==='partition'&&s&&!s.free&&!s.pending)partitionActions.push(item('partimage','Obrazy wybranych partycji',virtualImageLock));
     return kind === 'toolbar' ? [...partitionActions, ...diskActions] : partitionActions;
   }
   function actionButtons(items, menu = false) {
@@ -274,6 +277,7 @@
       else if (allowed.id === 'health') await checkHealth();
       else if (allowed.id === 'surface') openScan();
       else if (allowed.id === 'image') openImage();
+      else if (allowed.id === 'partimage') openPartitionImage(kind);
       else if (allowed.id === 'restoreplan') openRestorePlan();
       else if (allowed.id === 'browse') await browseVolume();
       else openOp(allowed.id);
@@ -378,6 +382,63 @@
   $('#imageClose').onclick=()=>$('#imageDialog').close();
   $('#imageDialog').addEventListener('cancel',e=>{if(imageRunning)e.preventDefault();});
   window.paker.onImageProgress(imageProgress);
+  let partImageTarget=null,partImageParts=[],partImageRunning=false;
+  const partChecks=()=>[...document.querySelectorAll('#partitionImageList input')];
+  function selectedPartImages(){return partChecks().filter(c=>c.checked).map(c=>partImageParts[Number(c.value)]);}
+  function updatePartImageSize(){
+    const choices=selectedPartImages();
+    $('#partitionImageSize').textContent='Rozmiar obrazu: '+fb(choices.reduce((sum,p)=>sum+p.size,0));
+    $('#partitionImageStart').disabled=partImageRunning||!choices.length;
+  }
+  function openPartitionImage(kind){
+    const d=data.disks[disk],selected=kind==='disk'?null:d.segments[seg];
+    partImageTarget={...diagnosticTarget(d),sector:d.sector,style:d.style};
+    partImageParts=d.segments.filter(p=>!p.free&&!p.pending);
+    $('#partitionImageTitle').textContent=`Dysk ${d.number}: ${d.model}`;
+    $('#partitionImageList').innerHTML=partImageParts.map((p,i)=>{
+      const free=p.volume?.free,used=Number.isSafeInteger(free)&&Number.isSafeInteger(p.volume?.size)&&free>=0&&free<=p.volume.size?p.volume.size-free:null;
+      return `<tr><td><label><input type="checkbox" value="${i}" ${p===selected?'checked':''}>${esc(name(p))}</label></td><td>${esc(fsName(p))}</td><td>${fb(p.size)}</td><td>${fb(used)}</td><td>${fb(free)}</td><td>${p.offset/d.sector}–${(p.offset+p.size)/d.sector-1}</td></tr>`;
+    }).join('');
+    for(const input of partChecks())input.onchange=updatePartImageSize;
+    $('#partitionImageProgress').value=0;$('#partitionImageStats').textContent='';$('#partitionImageResult').textContent='';
+    $('#partitionImageClose').disabled=false;$('#partitionImageCancel').hidden=true;updatePartImageSize();$('#partitionImageDialog').showModal();
+  }
+  function partImageProgress(p){
+    if(!partImageRunning||!p.size)return;
+    const percent=Math.max(0,Math.min(100,50*(p.copied/p.size+p.verified/p.size)));
+    $('#partitionImageProgress').value=percent;
+    $('#partitionImageStats').textContent=`${p.phase==='verify'?'Weryfikacja SHA-256':'Kopiowanie sektorów'}: ${fb(p.phase==='verify'?p.verified:p.copied)} / ${fb(p.size)} (${percent.toFixed(1)}%)`;
+  }
+  function partImageLine(value){const p=document.createElement('p');p.textContent=value;$('#partitionImageResult').append(p);}
+  async function runPartitionImage(){
+    const choices=selectedPartImages();if(partImageRunning||!partImageTarget||!choices.length)return;
+    partImageRunning=true;$('#partitionImageStart').disabled=true;$('#partitionImageClose').disabled=true;$('#partitionImageCancel').hidden=false;$('#partitionImageCancel').disabled=false;
+    for(const c of partChecks())c.disabled=true;
+    $('#partitionImageResult').textContent='';
+    try{
+      const selection=choices.map(({number,offset,size,guid,gptType,mbrType})=>({number,offset,size,guid,gptType,mbrType}));
+      const r=await window.paker.imagePartitions({target:partImageTarget,selection});partImageProgress(r);
+      $('#partitionImageResult').textContent=r.status==='completed'?'Wszystkie wybrane obrazy zapisane i zweryfikowane.':r.status==='no-file'?'Anulowano wybór pliku.':r.status==='cancelled'?'Tworzenie obrazu przerwane.':'Nie ukończono wszystkich obrazów.';
+      if(r.folder)partImageLine(r.folder);
+      for(const item of r.results||[]){
+        if(item.file)partImageLine(item.file);
+        if(item.sha256)partImageLine('SHA-256: '+item.sha256);
+        if(item.manifest)partImageLine(item.manifest);
+        if(item.partial)partImageLine('Niepełny plik: '+item.partial);
+        for(const w of item.warnings||[])partImageLine(w);
+      }
+      if(r.failedPartition)partImageLine('Partycja '+r.failedPartition);
+      if(r.pending?.length)partImageLine('Nie rozpoczęto: '+r.pending.join(', '));
+      if(r.error)partImageLine(r.error);
+    }catch(e){$('#partitionImageResult').textContent=clean(e);}
+    finally{partImageRunning=false;$('#partitionImageClose').disabled=false;$('#partitionImageCancel').hidden=true;}
+  }
+  $('#partitionImageStart').onclick=runPartitionImage;
+  $('#partitionImageClose').onclick=()=>$('#partitionImageDialog').close();
+  $('#partitionImageCancel').onclick=async()=>{$('#partitionImageCancel').disabled=true;try{await window.paker.cancelImage();}catch(e){partImageLine(clean(e));}};
+  $('#partitionImageDialog').addEventListener('cancel',e=>{if(partImageRunning)e.preventDefault();});
+  window.paker.onImageProgress(partImageProgress);
+
   let readerRunning=false,readerHexRunning=false,readerSize=0;
   const HASH_RESULTS={match:'SHA-256 zgodna z raportem.',mismatch:'NIEZGODNA suma SHA-256 – nie przywracaj tego obrazu.', 'no-reference':'Obliczono SHA-256, ale brak raportu do porównania.', 'invalid-report':'Raport SHA-256 jest nieprawidłowy lub zmienił się.', 'not-checked':'Nie obliczono SHA-256.'};
   function readerReset(){readerSize=0;$('#readerDetails').hidden=true;$('#readerProgress').value=0;$('#readerStatus').textContent='';$('#readerStatus').removeAttribute('data-state');$('#readerHexError').textContent='';$('#readerHex').textContent='';$('#readerHexDetails').open=false;$('#readerOffset').value='0';}

@@ -67,6 +67,20 @@ with sync_playwright() as p:
   page.keyboard.press('Escape');page.locator('.info[data-d="0"]').click(button='right');assert menu.locator('[data-act="image"]').is_disabled();page.keyboard.press('Escape')
   page.locator('.info[data-d="1"]').click(button='right');assert menu.locator('[data-act="image"]').is_disabled();page.keyboard.press('Escape')
   page.evaluate('initial.disks[1].readOnly=true');page.locator('#btnRefresh').click();page.locator('.info[data-d="1"]').wait_for();page.locator('.info[data-d="1"]').click(button='right');menu.locator('[data-act="image"]').click();assert page.locator('#imageDialog').is_visible();page.locator('#imageStart').click();expect(page.locator('#imageResult')).to_contain_text('Obraz zapisany i zweryfikowany.');expect(page.locator('#imageResult')).to_contain_text('abc123');page.locator('#imageClose').click()
+  # Virtual read-only source only; picker supports multiple explicit ranges and preselection.
+  page.locator('.info[data-d="1"]').click(button='right');assert menu.locator('[data-act="partimage"]').is_disabled();page.keyboard.press('Escape')
+  page.evaluate("""() => {const d=initial.disks[1],p=d.segments[0];d.bus='File Backed Virtual';d.segments=[{...p,size:1048576},{...p,number:2,offset:p.offset+1048576,size:2097152,letter:'F'}];window.paker.imagePartitions=async x=>{calls.push(x);return {status:'completed',size:3145728,copied:3145728,verified:3145728,folder:'test-folder',results:[{partition:1,file:'part-1.pimg',sha256:'partition123',manifest:'part-1.pimg.sha256.json'},{partition:2,file:'part-2.pimg',manifest:'part-2.pimg.sha256.json'}],pending:[]}};}""")
+  page.locator('#btnRefresh').click();page.locator('.info[data-d="1"]').wait_for();page.locator('.info[data-d="1"]').click(button='right');menu.locator('[data-act="partimage"]').click()
+  assert page.locator('#partitionImageDialog').is_visible();start=page.locator('#partitionImageStart');assert start.is_disabled()
+  boxes=page.locator('#partitionImageList input');assert boxes.count()==2;boxes.nth(0).check();boxes.nth(1).check();assert start.is_enabled()
+  expect(page.locator('#partitionImageSize')).to_contain_text('3,00 MB');start.click()
+  expect(page.locator('#partitionImageResult')).to_contain_text('Wszystkie wybrane obrazy zapisane i zweryfikowane.');expect(page.locator('#partitionImageResult')).to_contain_text('partition123')
+  assert page.evaluate('calls.at(-1).selection.map(p=>p.number)')==[1,2]
+  assert page.evaluate('calls.at(-1).target.sector')==512
+  page.locator('#partitionImageClose').click()
+  page.locator('.seg[data-d="1"][data-s="1"]').click(button='right');menu.locator('[data-act="partimage"]').click()
+  assert boxes.nth(1).is_checked() and not boxes.nth(0).is_checked();page.locator('#partitionImageClose').click()
+  assert page.locator('#actions [data-act="partimage"]').is_enabled()
   page.locator('#btnImageReader').click();assert page.locator('#readerDialog').is_visible();page.locator('#readerStart').click();expect(page.locator('#readerStatus')).to_have_text('SHA-256 zgodna z raportem.');expect(page.locator('#readerTable')).to_contain_text('0x07');assert page.evaluate('calls.at(-1).sectorChoice')=='auto';assert page.evaluate('calls.at(-1).verify') is True
   page.locator('#readerHexDetails summary').click();page.locator('#readerOffset').fill('32768');page.locator('#readerHexRead').click();expect(page.locator('#readerHex')).to_contain_text('000000008000');assert page.evaluate('calls.at(-1)')==32768
   page.locator('#readerOffset').fill('-1');page.locator('#readerHexRead').click();expect(page.locator('#readerHexError')).to_have_text('Offset poza obrazem.');page.locator('#readerClose').click()
