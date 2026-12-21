@@ -1,4 +1,4 @@
-import json, pathlib, os, subprocess
+import json, pathlib, os, subprocess, re
 from playwright.sync_api import expect
 root = pathlib.Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -90,6 +90,127 @@ with sync_playwright() as p:
   page.locator('.info[data-d="0"]').click(button='right');assert menu.locator('[data-act="restoreplan"]').is_disabled();page.keyboard.press('Escape')
   page.locator('.info[data-d="1"]').click(button='right');menu.locator('[data-act="restoreplan"]').click();page.locator('#restorePlanStart').click();expect(page.locator('#restorePlanStatus')).to_have_text('Plan zablokowany. Zapis nie jest dostępny.');expect(page.locator('#restorePlanReasons')).to_contain_text('Rozmiar obrazu i dysku jest różny.');assert page.evaluate('calls.at(-1).disk')==1;page.locator('#restorePlanClose').click()
   page.evaluate('() => { window.paker.inspectRestorePlan=async x=>({status:"checked",writeEnabled:false,reasons:[],disk:{number:x.disk,model:"Test dysk",size:x.size,sector:512,style:"RAW"},source:{file:"sample.img",size:x.size,sha256:"abc",hashStatus:"match"},native:{number:x.disk,size:x.size,sector:512,deviceGuid:"guid"}}); }');page.locator('.info[data-d="1"]').click(button='right');menu.locator('[data-act="restoreplan"]').click();page.locator('#restorePlanStart').click();expect(page.locator('#restorePlanStatus')).to_have_text('Kontrole wstępne zaliczone. Zapis nie jest dostępny.');page.locator('#restorePlanClose').click()
+  # Fresh read-only fixture for icon coverage: data, protected EFI, free space,
+  # initialized MBR and uninitialized RAW, plus a virtual read-only source.
+  page.reload();page.locator('.seg').first.wait_for()
+  page.evaluate("""() => {
+    const d=initial.disks[1];
+    initial.disks.push({...d,number:2,serial:'TEST-RAW',uniqueId:'TEST-RAW',model:'Test RAW',style:'RAW',locks:{init:null},segments:[{free:true,offset:0,size:d.size,locks:{create:'Najpierw zainicjuj dysk.'}}]});
+    initial.disks.push({...d,number:3,serial:'TEST-VHD',uniqueId:'TEST-VHD',model:'Test virtual read-only',bus:'File Backed Virtual',readOnly:true});
+    window.paker.saveReport=async()=>{calls.push('report');return null};
+  }""")
+  page.locator('#btnRefresh').click();page.locator('.info[data-d="3"]').wait_for()
+  menu=page.locator('#contextMenu')
+  data_part='.seg[data-d="0"][data-s="4"]'
+  efi_part='.seg[data-d="0"][data-s="0"]'
+  free_part='.seg[data-d="0"][data-s="5"]'
+  disk_mbr='.info[data-d="1"]';disk_raw='.info[data-d="2"]';disk_vhd='.info[data-d="3"]'
+  partition_ops=['resize','label','letter','format','delete']
+  disk_ops=['health','surface','convert','tablecheck','partimage','image','restoreplan','report','details']
+  cases=[
+    (data_part,partition_ops+['browse','sizecheck','partimage','details']),
+    (efi_part,partition_ops+['partimage','details']),
+    (free_part,['create','details']),
+    (disk_mbr,disk_ops),
+    (disk_raw,['health','surface','init','partimage','image','restoreplan','report','details']),
+    (disk_vhd,disk_ops)
+  ]
+  labels={'resize':'Zmień rozmiar','label':'Zmień etykietę','letter':'Litera dysku','format':'Formatuj','delete':'Usuń','browse':'Otwórz w Eksploratorze','sizecheck':'Sprawdź, ile da się zmniejszyć','partimage':'Obrazy wybranych partycji','create':'Utwórz partycję','health':'Diagnostyka SMART / NVMe (Windows)','surface':'Test odczytu powierzchni','convert':'Konwertuj dysk na GPT','tablecheck':'Sprawdź tablicę partycji','image':'Utwórz obraz dysku (SHA-256)','restoreplan':'Sprawdź plan przywracania RAW','report':'Zapisz raport','details':'Szczegóły','init':'Zainicjuj dysk'}
+  def show_menu(selector):
+    target=page.locator(selector);target.scroll_into_view_if_needed()
+    target.click(button='right');expect(menu).to_be_visible()
+  def button_for(action):
+    return menu.locator(f'[data-act="{action}"], [data-menu="{action}"]')
+  def icon_coords(button):
+    button.scroll_into_view_if_needed()
+    icon=button.locator('.context-icon')
+    b=icon.bounding_box()
+    return b['x']+b['width']/2,b['y']+b['height']/2
+  def click_icon(selector,action):
+    show_menu(selector)
+    button=button_for(action);assert button.is_enabled()
+    x,y=icon_coords(button);page.mouse.click(x,y)
+    expect(menu).to_be_hidden()
+  def contrast(rgb1,rgb2):
+    def luminance(rgb):
+      values=[int(v)/255 for v in re.findall(r'\d+',rgb)[:3]]
+      assert len(values)==3
+      linear=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in values]
+      return sum(c*k for c,k in zip(linear,[.2126,.7152,.0722]))
+    a,b=sorted([luminance(rgb1),luminance(rgb2)])
+    return (b+.05)/(a+.05)
+  known_icons={}
+  for theme in ['light','dark']:
+    page.evaluate('(theme)=>document.documentElement.dataset.theme=theme',theme)
+    page.set_viewport_size({'width':900,'height':620})
+    for selector,actions in cases:
+      show_menu(selector)
+      actual=menu.locator('button').evaluate_all("(bs)=>bs.map(b=>b.dataset.act||b.dataset.menu)")
+      assert actual==actions,(selector,actual)
+      mr=menu.bounding_box()
+      assert mr['x']>=0 and mr['y']>=0 and mr['x']+mr['width']<=900 and mr['y']+mr['height']<=620
+      for action in actions:
+        button=button_for(action)
+        assert button.count()==1 and button.get_attribute('role')=='menuitem' and button.get_attribute('tabindex')=='-1'
+        expect(button.locator('.context-label')).to_have_text(labels[action])
+        # Screen-reader name still starts with the complete original label; the
+        # decorative SVG never contributes a name or keyboard/pointer target.
+        expect(button).to_have_accessible_name(re.compile('^'+re.escape(labels[action])+r'(?:$|\s)'))
+        icon=button.locator('svg.context-icon');assert icon.count()==1
+        assert icon.get_attribute('aria-hidden')=='true' and icon.get_attribute('focusable')=='false'
+        assert icon.get_attribute('viewBox')=='0 0 24 24' and icon.get_attribute('stroke')=='currentColor'
+        content=icon.inner_html()
+        assert content and 'undefined' not in content
+        if action in known_icons: assert known_icons[action]==content
+        else: known_icons[action]=content
+        icon_coords(button)
+        geometry=button.evaluate("""b=>{const i=b.querySelector('svg'),t=b.querySelector('.context-label'),m=document.querySelector('#contextMenu'),r=i.getBoundingClientRect(),l=t.getBoundingClientRect(),br=b.getBoundingClientRect(),is=getComputedStyle(i),bs=getComputedStyle(b),s=b.querySelector('small'),bbox=i.getBBox();return {size:[r.width,r.height],shape:[bbox.width,bbox.height],left:r.left,right:r.right,labelLeft:l.left,labelRight:l.right,buttonLeft:br.left,buttonRight:br.right,labelFits:t.scrollWidth<=t.clientWidth+1,hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')===b,pointer:is.pointerEvents,stroke:is.stroke,color:bs.color,bg:bs.backgroundColor==='rgba(0, 0, 0, 0)'?getComputedStyle(m).backgroundColor:bs.backgroundColor,reason:s?getComputedStyle(s).color:null,danger:b.classList.contains('danger')};}""")
+        assert geometry['size']==[18,18] and min(geometry['shape'])>0 and geometry['hit'],(theme,action,geometry)
+        assert geometry['buttonLeft']<=geometry['left']<geometry['right']<geometry['labelLeft']<=geometry['labelRight']<=geometry['buttonRight']+1
+        assert geometry['labelFits'] and geometry['pointer']=='none' and geometry['stroke']==geometry['color']
+        assert contrast(geometry['color'],geometry['bg'])>=4.5,(theme,action,geometry)
+        assert geometry['danger']==(action in ['format','delete'])
+        if geometry['danger']:
+          red,green,blue=[int(v) for v in re.findall(r'\d+',geometry['color'])[:3]]
+          assert red>green and red>blue
+        if button.is_disabled():
+          assert button.get_attribute('aria-disabled')=='true' and button.get_attribute('title')
+          assert button.locator('small').inner_text() and contrast(geometry['reason'],geometry['bg'])>=4.5
+        else: assert button.get_attribute('aria-disabled') is None
+      page.keyboard.press('Escape');expect(menu).to_be_hidden()
+    # Real pointer clicks at glyph coordinates, not only synthetic dispatch or
+    # a DOM check. Dismiss every operation without confirming or adding to queue.
+    queue_calls_before=page.evaluate('calls.filter(x=>x&&x.type).length')
+    for action,selector,dialog,close in [
+      ('resize',data_part,'#opd','#opCancel'),('label',data_part,'#opd','#opCancel'),
+      ('letter',data_part,'#opd','#opCancel'),('format',data_part,'#opd','#opCancel'),
+      ('delete',data_part,'#opd','#opCancel'),('create',free_part,'#opd','#opCancel'),
+      ('convert',disk_mbr,'#opd','#opCancel'),('init',disk_raw,'#opd','#opCancel'),
+      ('tablecheck',disk_mbr,'#checkDialog','#checkClose'),('health',disk_mbr,'#healthDialog','#healthClose'),
+      ('surface',disk_mbr,'#scanDialog','#scanClose'),('image',disk_vhd,'#imageDialog','#imageClose'),
+      ('partimage',disk_vhd,'#partitionImageDialog','#partitionImageClose'),
+      ('restoreplan',disk_mbr,'#restorePlanDialog','#restorePlanClose')]:
+      click_icon(selector,action);expect(page.locator(dialog)).to_be_visible()
+      page.locator(close).click();expect(page.locator(dialog)).to_be_hidden()
+    click_icon(data_part,'browse');assert page.evaluate('calls.at(-1).letter')=='D'
+    click_icon(data_part,'sizecheck');expect(page.locator('#sizeOut')).to_contain_text('Najmniejszy rozmiar:')
+    click_icon(disk_mbr,'report');assert page.evaluate('calls.at(-1)')=='report'
+    click_icon(data_part,'details')
+    assert page.evaluate('calls.filter(x=>x&&x.type).length')==queue_calls_before and page.locator('#queue').is_hidden()
+    # Protected actions stay disabled even when clicked directly on the glyph.
+    for action in ['format','delete']:
+      show_menu(efi_part);button=button_for(action);assert button.is_disabled()
+      before=page.evaluate('calls.length');x,y=icon_coords(button);page.mouse.click(x,y)
+      expect(menu).to_be_visible();assert page.locator('#opd').is_hidden() and page.evaluate('calls.length')==before
+      # Real keyboard focus traverses enabled menu items only, never the SVG.
+      enabled=menu.locator('button:not(:disabled)').evaluate_all("(bs)=>bs.map(b=>b.dataset.act||b.dataset.menu)")
+      page.keyboard.press('Home');assert page.evaluate('document.activeElement.dataset.act||document.activeElement.dataset.menu')==enabled[0]
+      for item in enabled[1:]:
+        page.keyboard.press('ArrowDown');assert page.evaluate('document.activeElement.dataset.act||document.activeElement.dataset.menu')==item
+      page.keyboard.press('End');assert page.evaluate('document.activeElement.dataset.act||document.activeElement.dataset.menu')==enabled[-1]
+      page.keyboard.press('Escape');expect(menu).to_be_hidden()
+  assert set(known_icons)==set(labels) and len(set(known_icons.values()))==len(labels)
+  print('PASS: all 18 context glyphs, full labels and accessible names, both themes, geometry/hit-testing, contrast, real icon clicks, danger, protected actions and keyboard')
   assert not errors, errors
   print('PASS: right-click map/table/free/disk, queue label target, protected disabled, check table, health, scan, browse, image, RAW reader, HEX, mismatch, VHD conversion, read-only restore plan, visual resize, bounds, stale response, keyboard, dark mode, no JS errors')
   browser.close()

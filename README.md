@@ -34,7 +34,7 @@ kolejki używają wyłącznie symulowanych dysków; test VHD uruchamiaj na
 wydzielonym środowisku testowym.
 
 ## Menu kontekstowe (0.3.13)
-Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obszar. Menu otwiera operacje właściwe dla wskazanego obiektu; przyciski niedostępne pokazują powód blokady. Skrót Shift+F10 / klawisz menu, strzałki i Escape działają z klawiatury. Zmiana etykiety nie formatuje woluminu. Sprawdzenie tablicy odczytuje podstawową MBR/GPT, porównuje granice z Windows i sprawdza sumy kontrolne podstawowej GPT. Nie sprawdza systemu plików, sektorów danych ani zapasowego nagłówka GPT i niczego nie naprawia.
+Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obszar. Menu otwiera operacje właściwe dla wskazanego obiektu; przyciski niedostępne pokazują powód blokady. Każda akcja w menu ma własną ikonę pomocniczą w obu motywach; pełne etykiety, wyróżnienie akcji destrukcyjnych i obsługa klawiaturą pozostają zachowane. Skrót Shift+F10 / klawisz menu, strzałki i Escape działają z klawiatury. Zmiana etykiety nie formatuje woluminu. Sprawdzenie tablicy odczytuje podstawową MBR/GPT, porównuje granice z Windows i sprawdza sumy kontrolne podstawowej GPT. Nie sprawdza systemu plików, sektorów danych ani zapasowego nagłówka GPT i niczego nie naprawia.
 
 ## Diagnostyka (0.3.14)
 - Menu dysku: **Diagnostyka SMART / NVMe (Windows)** — rzeczywiste liczniki `Get-StorageReliabilityCounter -Disk`, dostępność zależy od nośnika, mostka USB i sterownika. Niepełne dane oznaczone kreską, brak wsparcia nie jest błędem dysku ani oceną jego zdrowia. Nie jest to pełny dziennik ATA SMART/NVMe.

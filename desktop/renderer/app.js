@@ -88,8 +88,36 @@
     if(kind==='partition'&&s&&!s.free&&!s.pending)partitionActions.push(item('partimage','Obrazy wybranych partycji',virtualImageLock));
     return kind === 'toolbar' ? [...partitionActions, ...diskActions] : partitionActions;
   }
+  // Context-only decorative glyphs. The button still owns its label, focus,
+  // disabled state and action identifier; SVGs cannot receive pointer or keyboard input.
+  const CONTEXT_ICONS = Object.freeze({
+    resize: '<path d="M3 5h18v14H3zM6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3"/>',
+    label: '<path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="7.5" cy="8" r="1"/>',
+    letter: '<path d="m3 18 5-12h2l5 12M5 14h8m6-4v.5m0 5.5v.5"/>',
+    format: '<path d="M3 15v5h18v-5M3 15h18M6 17.5h2m4-13 6 6-5 5H8l-3-3zM9 8l5 5"/>',
+    delete: '<path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/>',
+    browse: '<path d="M3 6h7l2 3h9v12H3zM3 17l3-6h15"/>',
+    sizecheck: '<path d="M3 6v12m18-12v12M6 12h5m-2-3 3 3-3 3m9-3h-5m2-3-3 3 3 3"/>',
+    health: '<path d="M3 12h4l3-6 4 12 3-6h4M3 3h18v18H3z"/>',
+    surface: '<path d="M3 4h14v14H3zM6 8h8M6 12h4"/><circle cx="16.5" cy="16.5" r="4"/><path d="m19.4 19.4 2.6 2.6"/>',
+    init: '<path d="M3 7h18v12H3zM6 15h2m8-5h6m-3-3v6"/>',
+    convert: '<path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4"/>',
+    tablecheck: '<path d="M3 3h18v17H3zM3 8h18M9 8v12M3 14h6m5 1 2 2 4-5"/>',
+    partimage: '<path d="M3 4h18v11H3zM10 4v11m6-11v11M12 16v5m-3-3 3 3 3-3"/>',
+    image: '<path d="M3 4h18v11H3zM6 11h2m4 4v6m-3-3 3 3 3-3"/>',
+    restoreplan: '<path d="M8 4h8V2H8zM8 4H5v17h14V4h-3M9 11H7m2-2-2 2 2 2m-2-2h6a3 3 0 0 1 0 6h-3"/>',
+    create: '<path d="M3 4h18v16H3zM12 8v8m-4-4h8"/>',
+    report: '<path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8m-8 4h8"/>',
+    details: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/>'
+  });
+  function contextContent(id, label, lock) {
+    return `<svg class="context-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${CONTEXT_ICONS[id]}</svg><span class="context-copy"><span class="context-label">${esc(label)}</span>${lock ? `<small>${esc(lock)}</small>` : ''}</span>`;
+  }
+  function contextLink(id, label) {
+    return `<button type="button" role="menuitem" tabindex="-1" data-menu="${id}">${contextContent(id, label)}</button>`;
+  }
   function actionButtons(items, menu = false) {
-    return items.map(({ id, label, lock, danger }) => `<button type="button" ${menu ? 'role="menuitem" tabindex="-1"' : ''} data-act="${id}" class="${danger ? 'danger' : ''}" ${lock ? `disabled title="${esc(lock)}"` : ''}>${esc(label)}${menu && lock ? `<small>${esc(lock)}</small>` : ''}</button>`).join('');
+    return items.map(({ id, label, lock, danger }) => `<button type="button" ${menu ? 'role="menuitem" tabindex="-1"' : ''} data-act="${id}" class="${danger ? 'danger' : ''}" ${lock ? `disabled ${menu ? 'aria-disabled="true"' : ''} title="${esc(lock)}"` : ''}>${menu ? contextContent(id, label, lock) : esc(label)}</button>`).join('');
   }
   function renderActions() { $('#actions').innerHTML = actionButtons(actionsFor('toolbar')); }
   function hideContext(restoreFocus = false) {
@@ -109,7 +137,7 @@
     const menu = $('#contextMenu');
     const title = kind === 'disk' ? `Dysk ${data.disks[d].number}` : name(data.disks[d].segments[s]);
     const items = actionsFor(kind);
-    menu.innerHTML = `<div class="context-title">${esc(title)}</div>` + actionButtons(items, true) + (kind === 'disk' ? '<button type="button" role="menuitem" tabindex="-1" data-menu="report">Zapisz raport</button>' : '') + '<button type="button" role="menuitem" tabindex="-1" data-menu="details">Szczegóły</button>';
+    menu.innerHTML = `<div class="context-title">${esc(title)}</div>` + actionButtons(items, true) + (kind === 'disk' ? contextLink('report', 'Zapisz raport') : '') + contextLink('details', 'Szczegóły');
     menu.hidden = false;
     menu.style.left = '0px'; menu.style.top = '0px';
     menu.style.left = `${Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
