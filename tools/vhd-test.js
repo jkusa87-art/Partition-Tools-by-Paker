@@ -150,7 +150,7 @@ const diskpart = (lines) => {
   try{
     const mounted=mount(partitionVhdPath,true);state=await q.load();
     const restored=state.disks.find(d=>d.number===mounted.number&&d.bus==='File Backed Virtual');assert.ok(restored);assert.strictEqual(restored.readOnly,true);assert.strictEqual(restored.style,'MBR');assert.strictEqual(restored.sector,512);
-    const p=restored.partitions.find(p=>p.offset===range.offset);assert.ok(p);assert.strictEqual(p.size,range.size);
+    const p=restored.segments.find(p=>!p.free&&p.offset===range.offset);assert.ok(p);assert.strictEqual(p.size,range.size);
     const fd=fs.openSync(`\\\\.\\PhysicalDrive${restored.number}`,'r');
     try{const hash=require('crypto').createHash('sha256'),buf=Buffer.alloc(M);for(let pos=0;pos<range.size;pos+=M){const n=Math.min(M,range.size-pos);assert.strictEqual(fs.readSync(fd,buf,0,n,range.offset+pos),n);hash.update(buf.subarray(0,n));}assert.strictEqual(hash.digest('hex'),partitionVhdResult.payloadSha256);}
     finally{fs.closeSync(fd);}
