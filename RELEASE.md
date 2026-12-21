@@ -1,3 +1,9 @@
+## 0.3.21 – odczyt danych z obrazu partycji przez nowy VHD
+
+- Odrębna funkcja PIMG → VHD tworzy nowy plik VHD z jednej zwykłej partycji MBR/NTFS o sektorze 512 B i prawidłowym raporcie SHA-256. Zachowuje oryginalny offset i bajty partycji, tworzy nową sygnaturę dysku bez aktywnej partycji i sprawdza sumy po ponownym odczycie.
+- Bez automatycznego montowania, nadpisywania i bez zapisu do fizycznych urządzeń. Oryginał należy odłączyć, a gotowy VHD ręcznie dołączyć tylko do odczytu. Nie obejmuje GPT, 4Kn, BitLockera, VSS, migracji ani przywracania rozruchu.
+- Drugi ograniczony etap PS-009; nie jest kompletnym systemem kopii zapasowych ani sprawdzaniem spójności systemu plików.
+
 ## 0.3.20 – ikony menu i obrazy wybranych partycji wirtualnych
 
 - W menu kontekstowym dysku, partycji i wolnego obszaru każda dostępna pozycja ma własną ikonę pomocniczą. Zachowane etykiety, obsługa klawiaturą, jasny/ciemny motyw oraz blokady, potwierdzenia i kolejka operacji (PS-013).
