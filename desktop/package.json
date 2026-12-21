@@ -1,7 +1,7 @@
 {
   "name": "partition-tools-by-paker",
   "productName": "Partition Tools by Paker",
-  "version": "0.3.19",
+  "version": "0.3.20",
   "description": "Partition Tools by Paker – Twoje dyski jak na dłoni",
   "author": "jkusa87-art",
   "license": "GPL-3.0",
@@ -9,7 +9,7 @@
   "homepage": "https://jkusa87-art.github.io/",
   "scripts": {
     "start": "electron .",
-    "test": "node test/test.js && node test/queue-safety.js && node test/context-safety.js && node test/diagnostic-safety.js && node test/image-safety.js && node test/image-reader-safety.js && node test/fixed-vhd-safety.js && node test/restore-plan-safety.js && node test/restore-core-safety.js && node test/resize-editor-safety.js",
+    "test": "node test/test.js && node test/queue-safety.js && node test/context-safety.js && node test/diagnostic-safety.js && node test/image-safety.js && node test/image-reader-safety.js && node test/fixed-vhd-safety.js && node test/restore-plan-safety.js && node test/restore-core-safety.js && node test/resize-editor-safety.js && node test/partition-image-safety.js",
     "dist:win": "electron-builder --win dir --publish never"
   },
   "devDependencies": {

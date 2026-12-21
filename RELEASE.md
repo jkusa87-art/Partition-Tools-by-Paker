@@ -1,3 +1,10 @@
+## 0.3.20 – ikony menu i obrazy wybranych partycji wirtualnych
+
+- W menu kontekstowym dysku, partycji i wolnego obszaru każda dostępna pozycja ma własną ikonę pomocniczą. Zachowane etykiety, obsługa klawiaturą, jasny/ciemny motyw oraz blokady, potwierdzenia i kolejka operacji (PS-013).
+- Nowy asystent tworzenia osobnych obrazów sektorowych `.pimg` wybranych partycji. Tylko Windows, podstawowe dyski wirtualne GPT/MBR offline lub tylko do odczytu, nowy folder na odrębnym lokalnym woluminie NTFS. Granice LBA, postęp, możliwość przerwania i ponowny odczyt z weryfikacją SHA-256. Raport ma odrębny format; obrazu partycji nie można używać jako obrazu całego dysku.
+- Ograniczony pierwszy etap PS-009: nie obejmuje VSS, obrazu aktywnego systemu Windows, pełnej atomowości zestawu, przywracania partycji, migracji, klonowania, kopii plikowych, harmonogramu ani nośnika ratunkowego. Nie otwiera fizycznych źródeł na potrzeby obrazowania wybranych partycji, nie odblokowuje BitLockera. Raporty mogą zawierać prywatne metadane; obrazy mogą zawierać także usunięte dane.
+- Testy logiki zakresów i integralności, błędów I/O i przerwania, interfejsu Chromium w obu motywach oraz odczytu izolowanego VHD MBR w Windows. 4096 B sprawdzono na plikach kontrolnych, nie na fizycznym 4Kn. Żadnego testowego zapisu na fizycznym dysku użytkownika.
+
 ## 0.3.19 – graficzna zmiana rozmiaru partycji
 
 - Interaktywna mapa zajętej przestrzeni, wolnego miejsca wewnątrz i nieprzydzielonego miejsca bezpośrednio za partycją. Przeciągany prawy uchwyt, pole MB i skróty klawiaturowe, przyciski minimum, maksimum, reset i podgląd rozmiarów na żywo.
