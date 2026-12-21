@@ -109,6 +109,7 @@ const diskpart = (lines) => {
   // Explicitly check that only a different virtual test disk is used as the output.
   await assert.rejects(disks.imagePartitions(scope,[range],'R:\\',new AbortController().signal),/inny dysk/);
   const batch=await disks.imagePartitions(scope,[range],'T:\\',new AbortController().signal);
+  const partitionVhdPath='T:\\paker-partition-restored.vhd';let partitionVhdResult;
   try{
     assert.strictEqual(batch.status,'completed',JSON.stringify(batch));assert.strictEqual(batch.results.length,1);
     const item=batch.results[0],manifest=JSON.parse(fs.readFileSync(item.manifest,'utf8'));
@@ -117,6 +118,10 @@ const diskpart = (lines) => {
     const partition=fs.readFileSync(item.file),raw=fs.readFileSync(imagePath);
     assert.ok(partition.equals(raw.subarray(range.offset,range.offset+range.size)));
     assert.strictEqual(require('crypto').createHash('sha256').update(partition).digest('hex'),item.sha256);
+    const pv=require('../desktop/lib/partition-vhd');const preparedPartition=await pv.prepareSource(item.file);
+    partitionVhdResult=await disks.restorePartitionToVhd(item.file,partitionVhdPath,preparedPartition,new AbortController().signal);
+    assert.strictEqual(partitionVhdResult.status,'completed',JSON.stringify(partitionVhdResult));assert.strictEqual(partitionVhdResult.payloadSha256,item.sha256);
+    assert.strictEqual(require('crypto').createHash('sha256').update(fs.readFileSync(partitionVhdPath)).digest('hex'),partitionVhdResult.sha256);
     assert.ok(fs.readFileSync('R:\\image-test.bin').equals(Buffer.alloc(M,0x71)));same('T');
   }finally{if(batch.folder)fs.rmSync(batch.folder,{recursive:true,force:true});}
   console.log('natywny odczyt uchwytu i plan przywracania na oddzielnym VHD offline');
@@ -141,6 +146,20 @@ const diskpart = (lines) => {
   // Detach the original test VHD first: the restored disk has its exact identifiers.
   unmount(files[4]);state=await q.load();
   assert.ok(!state.disks.some(x=>x.bus==='File Backed Virtual'&&x.size===SIZES[4]*M));
+  console.log('przywrócenie zweryfikowanej partycji NTFS do nowego VHD i odczyt kontrolnego pliku');
+  try{
+    const mounted=mount(partitionVhdPath,true);state=await q.load();
+    const restored=state.disks.find(d=>d.number===mounted.number&&d.bus==='File Backed Virtual');assert.ok(restored);assert.strictEqual(restored.readOnly,true);assert.strictEqual(restored.style,'MBR');assert.strictEqual(restored.sector,512);
+    const p=restored.partitions.find(p=>p.offset===range.offset);assert.ok(p);assert.strictEqual(p.size,range.size);
+    const fd=fs.openSync(`\\\\.\\PhysicalDrive${restored.number}`,'r');
+    try{const hash=require('crypto').createHash('sha256'),buf=Buffer.alloc(M);for(let pos=0;pos<range.size;pos+=M){const n=Math.min(M,range.size-pos);assert.strictEqual(fs.readSync(fd,buf,0,n,range.offset+pos),n);hash.update(buf.subarray(0,n));}assert.strictEqual(hash.digest('hex'),partitionVhdResult.payloadSha256);}
+    finally{fs.closeSync(fd);}
+    // Only the freshly created, path-bound test VHD may receive a temporary drive letter.
+    ps(`$d=@(Get-DiskImage -ImagePath ${quote(fs.realpathSync.native(partitionVhdPath))} -StorageType VHD | Get-Disk);if($d.Count -ne 1 -or $d[0].Number -ne ${restored.number} -or [string]$d[0].BusType -ne 'File Backed Virtual' -or -not $d[0].IsReadOnly){throw 'Niezgodny cel testowy'};$p=@(Get-Partition -DiskNumber $d[0].Number | Where-Object Offset -eq ${range.offset});if($p.Count -ne 1 -or $p[0].Size -ne ${range.size}){throw 'Niezgodna partycja'};if($p[0].DriveLetter -ne 'R'){if(Get-Partition -DriveLetter R -ErrorAction SilentlyContinue){throw 'R jest zajęte'};Add-PartitionAccessPath -DiskNumber $d[0].Number -PartitionNumber $p[0].PartitionNumber -AccessPath 'R:\\'}; $r=@(Get-Partition -DriveLetter R);if($r.Count -ne 1 -or $r[0].DiskNumber -ne $d[0].Number){throw 'Niezgodny wolumin'};`);
+    assert.ok(fs.readFileSync('R:\\image-test.bin').equals(Buffer.alloc(M,0x71)));same('T');
+  }finally{unmount(partitionVhdPath);}
+  fs.unlinkSync(partitionVhdPath);fs.unlinkSync(partitionVhdResult.manifest);
+
   try {
     const mounted=mount(vhdPath,true);state=await q.load();
     const restored=state.disks.find(d=>d.number===mounted.number&&d.bus==='File Backed Virtual');assert.ok(restored);assert.ok(restored.readOnly);assert.strictEqual(restored.size,stable.size);assert.strictEqual(restored.sector,stable.sector);

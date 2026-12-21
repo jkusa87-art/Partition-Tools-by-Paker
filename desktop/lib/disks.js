@@ -226,6 +226,14 @@ async function convertToVhd(source,output,expected,signal,progress){
     if(again.file!==dir.file||!require('node:util').isDeepStrictEqual(dest,actual))throw Error('Dysk docelowy zmienił tożsamość.');
   }});
 }
+async function restorePartitionToVhd(source,output,expected,signal,progress){
+  const part=require('./partition-vhd'),policy=require('./vhd-target');
+  const dir=await imageDirectory(output,'vhd');const initial=await listDisks(),bytes=expected.virtualSize+512,dest=policy.assertVhdDestination(initial,dir.letter,bytes);
+  return part.createPartitionVhd({source,output:dir.file,expected,signal,progress,beforePublish:async()=>{
+    const again=await imageDirectory(dir.file,'vhd'),now=await listDisks(),actual=policy.assertVhdDestination(now,again.letter,bytes,false);
+    if(again.file!==dir.file||!require('node:util').isDeepStrictEqual(dest,actual))throw Error('Dysk docelowy zmienił tożsamość.');
+  }});
+}
 async function nativeProbeDisk(target){
   const before=resolveTarget(await listDisks(),target),probe=require('./native-disk-probe');
   const raw=JSON.parse(await powershell(probe.makeScript(before.number),45000));const result=probe.validateProbe(raw,before.number);
@@ -261,5 +269,5 @@ async function checkTable(target) {
   finally { file.close(); }
 }
 
-module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, imagePartitions, convertToVhd, nativeProbeDisk, inspectRestorePlan, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
+module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, imagePartitions, convertToVhd, restorePartitionToVhd, nativeProbeDisk, inspectRestorePlan, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
 

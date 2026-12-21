@@ -9,6 +9,7 @@ const { createJournal } = require('./lib/journal');
 const convert = require('./lib/convert');
 const imageReader = require('./lib/image-reader');
 const fixedVhd = require('./lib/fixed-vhd');
+const partitionVhd = require('./lib/partition-vhd');
 
 const journalPath = () => path.join(app.getPath('userData'), 'operations.jsonl');
 const queue = createQueue({ read: disks.listDisks, execute: disks.execute, journal: createJournal(journalPath) });
@@ -103,16 +104,17 @@ ipcMain.handle('image:hex',async (_e,offset)=>{
   catch(e){selectedImage=null;throw e;}finally{inspecting=false;}
 });
 ipcMain.handle('image:inspect-close',()=>{noRestore();selectedImage=null;});
-ipcMain.handle('image:vhd',async()=>{
+ipcMain.handle('image:vhd',async(_e,scope='disk')=>{
+  if(!['disk','partition'].includes(scope))throw Error('Nieprawidłowy zakres obrazu.');
   readerGuard();inspecting=true;vhdController=new AbortController();
   try{
-    const pick=await dialog.showOpenDialog(win,{title:'Wybierz obraz RAW z raportem SHA-256',properties:['openFile'],filters:[{name:'Obraz sektorowy',extensions:['img']}]});
+    const pick=await dialog.showOpenDialog(win,{title:scope==='partition'?'Wybierz obraz .pimg':'Wybierz obraz RAW z raportem SHA-256',properties:['openFile'],filters:[{name:'Obraz sektorowy',extensions:[scope==='partition'?'pimg':'img']}]});
     if(pick.canceled||!pick.filePaths[0])return {status:'no-file'};
     if(vhdController.signal.aborted)return {status:'cancelled'};
-    const source=pick.filePaths[0],expected=await fixedVhd.prepareSource(source);
+    const source=pick.filePaths[0],expected=await (scope==='partition'?partitionVhd:fixedVhd).prepareSource(source);
     const save=await dialog.showSaveDialog(win,{title:'Zapisz nowy dysk VHD',defaultPath:path.join(app.getPath('documents'),path.parse(source).name+'.vhd'),filters:[{name:'Wirtualny dysk twardy',extensions:['vhd']}]});
     if(save.canceled||!save.filePath)return {status:'no-file'};
-    return await disks.convertToVhd(source,save.filePath,expected,vhdController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('vhd:progress',p);});
+    return await (scope==='partition'?disks.restorePartitionToVhd:disks.convertToVhd)(source,save.filePath,expected,vhdController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('vhd:progress',p);});
   }finally{vhdController=null;inspecting=false;}
 });
 ipcMain.handle('vhd:cancel',()=>{vhdController?.abort();});
