@@ -20,8 +20,8 @@ module.exports = async (context) => {
   vi.setFileVersion(major, minor, patch, 0);
   vi.setProductVersion(major, minor, patch, 0);
   vi.setStringValues({ lang: 1033, codepage: 1200 }, {
-    ProductName: productFilename, FileDescription: productFilename, CompanyName: 'jkusa87-art',
-    LegalCopyright: 'Copyright © 2026 jkusa87-art', InternalName: productFilename, OriginalFilename: `${productFilename}.exe`,
+    ProductName: productFilename, FileDescription: productFilename, CompanyName: 'PakerSoft',
+    LegalCopyright: 'Copyright © 2026 PakerSoft (pakersoft.com)', InternalName: productFilename, OriginalFilename: `${productFilename}.exe`,
     FileVersion: version, ProductVersion: version
   });
   vi.outputToResourceEntries(res.entries);
