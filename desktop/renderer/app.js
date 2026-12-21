@@ -507,7 +507,7 @@
   function openVhd(scope){
     if(loading||adding||vhdRunning)return;vhdScope=scope;const p=scope==='partition';
     $('#vhdTitle').textContent=p?'Przywróć .pimg do nowego dysku danych VHD':'Przywróć obraz do nowego dysku VHD';
-    $('#vhdIntro').textContent=p?'Tylko zwykła partycja MBR/NTFS, sektor 512 B, prawidłowy raport SHA-256. Powstaje nowy VHD z jedną partycją i nową sygnaturą dysku.':'Utwórz wirtualny dysk VHD z obrazu RAW i prawidłowego raportu SHA-256 Paker. Dane zostaną ponownie odczytane i zweryfikowane przed udostępnieniem pliku.';
+    $('#vhdIntro').textContent=p?'Tylko zwykła partycja MBR/GPT (NTFS), sektor 512 B, prawidłowy raport SHA-256. Powstaje nowy VHD z jedną partycją i nowymi identyfikatorami.':'Utwórz wirtualny dysk VHD z obrazu RAW i prawidłowego raportu SHA-256 Paker. Dane zostaną ponownie odczytane i zweryfikowane przed udostępnieniem pliku.';
     $('#vhdHint').textContent=p?'Bez montowania, nadpisywania, rozruchu i odszyfrowywania. Odłącz oryginalny dysk i dołącz nowy VHD tylko do odczytu.':'Program nie montuje VHD i niczego nie nadpisuje. VHD zawiera identyfikatory źródłowych partycji; dołączaj go tylko do odczytu, najlepiej po odłączeniu oryginalnego dysku. Nie jest to migracja działającego Windows.';
     $('#vhdStart').textContent=p?'Wybierz .pimg i utwórz VHD':'Wybierz RAW i utwórz VHD';
     $('#vhdProgress').value=0;$('#vhdResult').textContent='';$('#vhdStats').textContent='';$('#vhdDialog').showModal();

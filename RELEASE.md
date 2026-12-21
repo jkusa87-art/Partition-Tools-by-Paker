@@ -1,3 +1,9 @@
+## 0.3.22 – obraz zwykłej partycji GPT/NTFS do nowego VHD
+
+- Poza MBR obsługiwany jest zapisany obraz .pimg jednej zwykłej partycji GPT Basic Data / NTFS, sektor 512 B. Oryginalny zakres i pełna zawartość, nowe identyfikatory dysku i partycji, ochronny MBR, primary/backup GPT i weryfikowane obie sumy CRC, SHA-256 danych i całego pliku.
+- Wyłącznie nowy lokalny plik VHD bez automatycznego montowania i bez nadpisywania. Nie obejmuje EFI/MSR/Recovery, BitLockera, 4Kn, VSS, klonowania ani rozruchu; przed ręcznym dołączeniem odłącz oryginał i użyj trybu tylko do odczytu. Nie jest sprawdzaniem spójności NTFS.
+- Ograniczony kolejny etap PS-009; nie jest kompletnym systemem kopii zapasowych.
+
 ## 0.3.21 – odczyt danych z obrazu partycji przez nowy VHD
 
 - Odrębna funkcja PIMG → VHD tworzy nowy plik VHD z jednej zwykłej partycji MBR/NTFS o sektorze 512 B i prawidłowym raporcie SHA-256. Zachowuje oryginalny offset i bajty partycji, tworzy nową sygnaturę dysku bez aktywnej partycji i sprawdza sumy po ponownym odczycie.

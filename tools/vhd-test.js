@@ -14,7 +14,7 @@ fs.rmSync(backups, { recursive: true, force: true });
 convert.setBackupDir(backups);
 
 const M = 1024 * 1024;
-const SIZES = [3111, 2222, 1777, 1333, 93];
+const SIZES = [3111, 2222, 1777, 1333, 93, 107];
 const testDir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'paker-vhd-'));
 const files = SIZES.map((s) => path.join(testDir, `paker-${s}.vhd`));
 const attached = new Map();
@@ -171,6 +171,44 @@ const diskpart = (lines) => {
   fs.unlinkSync(vhdPath);fs.unlinkSync(clone.manifest);fs.unlinkSync(imagePath);fs.unlinkSync(im.manifest);
   mount(files[4]);state=await q.load();
   const originalVhd=testDisk(SIZES[4]);if(originalVhd.readOnly)diskpart([`select disk ${originalVhd.number}`,'attributes disk clear readonly']);state=await q.load();
+
+  console.log('GPT: .pimg zwykłej partycji danych do nowego GPT VHD, pełny odczyt tylko do odczytu');
+  await apply(SIZES[5],[{type:'init',style:'GPT'}]);
+  const gptStart=Math.ceil(free(SIZES[5]).offset/M)*M;
+  await apply(SIZES[5],[{type:'create',offset:gptStart,size:48*M,fs:'NTFS',label:'GPT_DATA',letter:'Y'}]);
+  const gptData=require('crypto').randomBytes(2*M);fs.writeFileSync('Y:\\gpt-control.bin',gptData);
+  const gptSource=testDisk(SIZES[5]);
+  ps(`$d=@(Get-DiskImage -ImagePath ${quote(fs.realpathSync.native(files[5]))} -StorageType VHD | Get-Disk);if($d.Count -ne 1 -or $d[0].Number -ne ${gptSource.number} -or [string]$d[0].BusType -ne 'File Backed Virtual' -or $d[0].Size -ne ${SIZES[5]*M}){throw 'Niezgodne źródło GPT testu'};Set-Disk -Number $d[0].Number -IsReadOnly $true`);
+  state=await q.load();const gptStable=testDisk(SIZES[5]);assert.ok(gptStable.readOnly);assert.strictEqual(gptStable.style,'GPT');
+  const gptRange=gptStable.segments.find(p=>p.letter==='Y');assert.ok(gptRange);const gptTarget={disk:gptStable.number,serial:gptStable.serial,uniqueId:gptStable.uniqueId,size:gptStable.size,sector:gptStable.sector,style:gptStable.style};
+  const gptBatch=await disks.imagePartitions(gptTarget,[gptRange],'T:\\',new AbortController().signal),gptPath='T:\\paker-gpt-restored.vhd';
+  try{
+    assert.strictEqual(gptBatch.status,'completed',JSON.stringify(gptBatch));assert.strictEqual(gptBatch.results.length,1);
+    const item=gptBatch.results[0],sourceReport=JSON.parse(fs.readFileSync(item.manifest,'utf8')),pv=require('../desktop/lib/partition-vhd');
+    const prep=await pv.prepareSource(item.file);assert.strictEqual(prep.style,'GPT');
+    const restored=await disks.restorePartitionToVhd(item.file,gptPath,prep,new AbortController().signal);assert.strictEqual(restored.status,'completed',JSON.stringify(restored));assert.strictEqual(restored.payloadSha256,item.sha256);
+    const resultReport=JSON.parse(fs.readFileSync(restored.manifest,'utf8'));assert.strictEqual(resultReport.style,'GPT');assert.strictEqual(resultReport.bootable,false);
+    assert.notStrictEqual(resultReport.partitionGuid,sourceReport.source.partition.guid);assert.notStrictEqual(resultReport.diskGuid,resultReport.partitionGuid);
+    const imageBytes=fs.readFileSync(gptPath);assert.strictEqual(require('crypto').createHash('sha256').update(imageBytes).digest('hex'),restored.sha256);
+    assert.ok(imageBytes.subarray(gptRange.offset,gptRange.offset+gptRange.size).equals(fs.readFileSync(item.file)));
+    assert.ok(fs.readFileSync('Y:\\gpt-control.bin').equals(gptData));unmount(files[5]);state=await q.load();
+    try{
+      const mounted=mount(gptPath,true);state=await q.load();
+      const disk=state.disks.find(d=>d.number===mounted.number&&d.bus==='File Backed Virtual');assert.ok(disk);assert.strictEqual(disk.readOnly,true);assert.strictEqual(disk.style,'GPT');assert.strictEqual(disk.sector,512);
+      const part=disk.segments.filter(p=>!p.free);assert.strictEqual(part.length,1);assert.strictEqual(part[0].offset,gptRange.offset);assert.strictEqual(part[0].size,gptRange.size);assert.strictEqual(String(part[0].guid).replace(/[{}]/g,'').toLowerCase(),resultReport.partitionGuid);
+      const raw=fs.openSync(`\\\\.\\PhysicalDrive${disk.number}`,'r');
+      try{
+        const read=(offset,count)=>{const b=Buffer.alloc(count);assert.strictEqual(fs.readSync(raw,b,0,count,offset),count);return b;};
+        const hash=require('crypto').createHash('sha256');for(let pos=0;pos<disk.size;pos+=M)hash.update(read(pos,Math.min(M,disk.size-pos)));assert.strictEqual(hash.digest('hex'),require('crypto').createHash('sha256').update(imageBytes.subarray(0,disk.size)).digest('hex'));
+        const layout=require('../desktop/lib/partition-gpt').validate(prep,read(0,512),read(512,512),read(1024,32*512),read(disk.size-33*512,32*512),read(disk.size-512,512));assert.deepStrictEqual(layout,{diskGuid:resultReport.diskGuid,partitionGuid:resultReport.partitionGuid});
+      }finally{fs.closeSync(raw);}
+      ps(`$d=@(Get-DiskImage -ImagePath ${quote(fs.realpathSync.native(gptPath))} -StorageType VHD | Get-Disk);if($d.Count -ne 1 -or $d[0].Number -ne ${disk.number} -or [string]$d[0].BusType -ne 'File Backed Virtual' -or -not $d[0].IsReadOnly){throw 'Niezgodny cel GPT testu'};$p=@(Get-Partition -DiskNumber $d[0].Number | Where-Object Offset -eq ${gptRange.offset});if($p.Count -ne 1 -or $p[0].Size -ne ${gptRange.size}){throw 'Niezgodna partycja GPT'};if($p[0].DriveLetter -ne 'Y'){if(Get-Partition -DriveLetter Y -ErrorAction SilentlyContinue){throw 'Y jest zajęte'};Add-PartitionAccessPath -DiskNumber $d[0].Number -PartitionNumber $p[0].PartitionNumber -AccessPath 'Y:\\'}; $r=@(Get-Partition -DriveLetter Y);if($r.Count -ne 1 -or $r[0].DiskNumber -ne $d[0].Number){throw 'Niezgodny wolumin GPT'};`);
+      assert.ok(fs.readFileSync('Y:\\gpt-control.bin').equals(gptData));
+    }finally{unmount(gptPath);}
+    fs.unlinkSync(gptPath);fs.unlinkSync(restored.manifest);
+    console.log('GPT VHD: obie tablice CRC, GUID, cały odczyt i plik kontrolny OK');
+  }finally{if(gptBatch.folder)fs.rmSync(gptBatch.folder,{recursive:true,force:true});}
+  state=await q.load();
 
   console.log('zmniejszanie i powiększanie');
   const visual=require('../desktop/renderer/resize-editor'), resizeDisk=testDisk(SIZES[0]), resizePart=byLetter('T');
