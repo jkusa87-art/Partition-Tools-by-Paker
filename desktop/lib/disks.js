@@ -188,6 +188,36 @@ async function imageDisk(target,output,signal,progress) {
     });
   } finally {await h.close();}
 }
+// A new folder contains independent, verified .pimg files; not a whole-disk RAW.
+async function imagePartitions(target,selection,folder,signal,progress){
+  const path=require('node:path').win32,fs=require('node:fs/promises');
+  const policy=require('./image-target'),part=require('./partition-image'),same=require('node:util').isDeepStrictEqual;
+  const initial=await listDisks(),source=resolveTarget(initial,target),layout=part.plan(source,selection);
+  if(target.sector!==source.sector||target.style!==source.style)throw Error('Geometria dysku zmieniła się. Odśwież dyski.');
+  if(typeof folder!=='string'||! /^[A-Za-z]:\\/.test(folder))throw Error('Wybierz folder lokalny.');
+  const base=await imageDirectory(path.join(folder,'partition.pimg'),'pimg');
+  const dest=policy.assertDestination(initial,source,base.letter,true,layout.size);
+  if(signal?.aborted)return {status:'cancelled',results:[],pending:layout.ranges.map(x=>x.number),size:layout.size,copied:0,verified:0};
+  const output=path.join(path.dirname(base.file),'paker-partitions-'+require('node:crypto').randomUUID());
+  await fs.mkdir(output);
+  const created=await fs.lstat(output,{bigint:true});
+  const check=async()=>{
+    const now=await listDisks(),current=resolveTarget(now,target);
+    if(source.serial!==current.serial||source.uniqueId!==current.uniqueId||source.offline!==current.offline||source.readOnly!==current.readOnly||!same(layout,part.plan(current,selection)))throw Error('Dysk lub partycje zmieniły tożsamość.');
+    const again=await imageDirectory(path.join(output,'partition.pimg'),'pimg');
+    const actual=policy.assertDestination(now,current,again.letter,false,layout.size);
+    const currentFolder=await fs.lstat(output,{bigint:true});
+    if(!same(dest,actual)||path.dirname(again.file)!==output||!currentFolder.isDirectory()||created.dev!==currentFolder.dev||created.ino!==currentFolder.ino)throw Error('Dysk docelowy zmienił tożsamość.');
+  };
+  await check();
+  // Only a read handle is opened, and every range is bounded to the confirmed layout.
+  const h=await fs.open(`\\\\.\\PhysicalDrive${source.number}`,'r'),buf=Buffer.alloc(require('./image').CHUNK);
+  try{
+    await check();
+    const result=await part.captureSet({source,selection,folder:output,signal,progress,check,read:async(offset,length)=>{const r=await h.read(buf,0,length,offset);return buf.subarray(0,r.bytesRead);}});
+    return {...result,folder:output};
+  }finally{await h.close();}
+}
 async function convertToVhd(source,output,expected,signal,progress){
   const vhd=require('./fixed-vhd'),policy=require('./vhd-target');
   const dir=await imageDirectory(output,'vhd');const initial=await listDisks(),dest=policy.assertVhdDestination(initial,dir.letter,expected.size+vhd.FOOTER);
@@ -231,5 +261,5 @@ async function checkTable(target) {
   finally { file.close(); }
 }
 
-module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, convertToVhd, nativeProbeDisk, inspectRestorePlan, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
+module.exports = { listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, imagePartitions, convertToVhd, nativeProbeDisk, inspectRestorePlan, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
 
