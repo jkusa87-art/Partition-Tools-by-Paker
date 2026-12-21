@@ -9,9 +9,11 @@ const exists=async p=>{try{await fs.lstat(p);return true;}catch(e){if(e.code==='
 // Copy a stable source to a NEW image. The source interface exposes reads only.
 // A partial file is deliberately retained on failure/cancellation, never published as .img.
 // Final hard-link is atomic and refuses to overwrite an existing destination (NTFS).
-async function createImage({size,sector,read,output,signal,progress=()=>{},beforePublish=async()=>{},metadata={}}) {
+async function createImage({size,sector,read,output,signal,progress=()=>{},beforePublish=async()=>{},metadata={},scope='disk'}) {
   if(!Number.isSafeInteger(size)||size<=0||![512,4096].includes(sector)||size%sector||typeof read!=='function')throw Error('Nieobsługiwana geometria źródła.');
-  if(typeof output!=='string'||!path.isAbsolute(output)||!output.toLowerCase().endsWith('.img'))throw Error('Wybierz nowy plik .img.');
+  if(!['disk','partition'].includes(scope))throw Error('Nieprawidłowy zakres obrazu.');
+  const extension=scope==='partition'?'.pimg':'.img';
+  if(typeof output!=='string'||!path.isAbsolute(output)||!output.toLowerCase().endsWith(extension))throw Error('Wybierz nowy plik '+extension+'.');
   const partial=output+'.partial',manifest=output+'.sha256.json';
   for(const p of [output,partial,manifest])if(await exists(p))throw Error('Plik obrazu, plik częściowy lub raport już istnieje. Wybierz inną nazwę.');
   const start=performance.now();let copied=0,verified=0,last=-Infinity,phase='copy',hash=null;
@@ -42,7 +44,7 @@ async function createImage({size,sector,read,output,signal,progress=()=>{},befor
     await fs.link(partial,output);published=true;
     const warnings=[];
     try{await fs.unlink(partial);}catch(e){warnings.push('Nie usunięto nazwy pliku częściowego: '+partial);}
-    const record={format:'paker-raw-image-v1',name:path.basename(output),size,sector,sha256:hash,createdAt:new Date().toISOString(),source:metadata,verified:true};
+    const record={format:scope==='partition'?'paker-raw-partition-v1':'paker-raw-image-v1',name:path.basename(output),size,sector,sha256:hash,createdAt:new Date().toISOString(),source:metadata,verified:true};
     let manifestPath=null;
     try{await fs.writeFile(manifest,JSON.stringify(record,null,2)+'\n',{flag:'wx',encoding:'utf8'});manifestPath=manifest;}catch(e){warnings.push('Nie zapisano raportu SHA-256: '+String(e.message||e));}
     emit(true);return status('completed',{file:output,sha256:hash,manifest:manifestPath,warnings});
