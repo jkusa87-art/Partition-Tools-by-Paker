@@ -20,7 +20,7 @@ function diagnosticGuard() { noRestore(); if (queue.busy || !last || last.stale 
 // kopie tablic partycji sprzed konwersji
 const backups = () => path.join(app.getPath('documents'), 'Partition Tools - kopie');
 const SITE = 'https://jkusa87-art.github.io/';
-const MAIL = 'j.kusa87@gmail.com';
+const MAIL = 'pakersoft@gmail.com';
 let win = null, last = null, shot = null;
 
 function createWindow() {
