@@ -1,3 +1,8 @@
+## 0.3.23 – porządek ze skrótami i linkami
+
+- Dezinstalator usuwa skróty programu z pulpitu i menu Start, a obce zostawia. Linki i dolny pasek prowadzą na pakersoft.com. Lista programów na pasku znów się odświeża.
+- The uninstaller removes the program’s shortcuts from the desktop and Start menu and leaves others alone. Links and the bottom bar point to pakersoft.com. The program list in the bar refreshes again.
+
 ## 0.3.22 – obraz zwykłej partycji GPT/NTFS do nowego VHD
 
 - Poza MBR obsługiwany jest zapisany obraz .pimg jednej zwykłej partycji GPT Basic Data / NTFS, sektor 512 B. Oryginalny zakres i pełna zawartość, nowe identyfikatory dysku i partycji, ochronny MBR, primary/backup GPT i weryfikowane obie sumy CRC, SHA-256 danych i całego pliku.
