@@ -119,7 +119,34 @@
   function actionButtons(items, menu = false) {
     return items.map(({ id, label, lock, danger }) => `<button type="button" ${menu ? 'role="menuitem" tabindex="-1"' : ''} data-act="${id}" class="${danger ? 'danger' : ''}" ${lock ? `disabled ${menu ? 'aria-disabled="true"' : ''} title="${esc(lock)}"` : ''}>${menu ? contextContent(id, label, lock) : esc(label)}</button>`).join('');
   }
-  function renderActions() { $('#actions').innerHTML = actionButtons(actionsFor('toolbar')); }
+  // ───────── działy: po lewej nawigacja, po prawej tylko operacje na zaznaczonej partycji ─────────
+  let page = 'partitions', moreOpen = false;
+  const RARE = ['sizecheck', 'partimage'];
+  function renderActions() {
+    const d = data.disks[disk], s = d.segments[seg], items = actionsFor('partition').filter(x => d.style !== 'RAW' || x.id === 'init');
+    const row = ({ id, label, lock, danger }) => `<button type="button" data-act="${id}" class="${danger ? 'danger' : ''}" ${lock ? `disabled title="${esc(lock)}"` : ''}>${contextContent(id, label, lock)}</button>`;
+    const used = s && !s.free ? usedOf(s) : null;
+    $('#sideHead').innerHTML = s ? `<h3>${esc(name(s))}</h3><p class="note">${fb(s.size)}${fsName(s) ? ` · <span>${esc(fsName(s))}</span>` : ''}</p>${used != null ? `<div class="use"><i></i></div><p class="note"><span>Zajęte</span> ${fb(used)} · <span>Wolne</span> ${fb(s.volume.free)}</p>` : ''}` : `<h3>Dysk ${d.number}</h3>`;
+    const bar = $('#sideHead .use i'); if (bar) bar.style.width = Math.round(used / s.volume.size * 100) + '%';
+    const rare = items.filter(x => RARE.includes(x.id));
+    $('#actions').innerHTML = items.filter(x => !RARE.includes(x.id)).map(row).join('') + (rare.length ? `<details${moreOpen ? ' open' : ''}><summary>Więcej</summary>${rare.map(row).join('')}</details>` : '');
+    const more = $('#actions details'); if (more) more.ontoggle = () => { moreOpen = more.open; };
+    const all = new Map(actionsFor('toolbar').map(x => [x.id, x]));
+    for (const c of document.querySelectorAll('.card[data-act]')) {
+      const x = all.get(c.dataset.act), why = c.querySelector('em'), other = d.style === 'RAW' ? 'Dysk jest pusty. Najpierw go zainicjuj.' : 'Ten dysk jest już przygotowany do pracy.';
+      if (x && c.dataset.act === 'convert') c.querySelector('b').textContent = x.label;
+      c.disabled = !x || !!x.lock; why.hidden = !c.disabled; why.textContent = x ? x.lock || '' : other;
+    }
+    for (const sel of document.querySelectorAll('[data-disk]')) { sel.innerHTML = data.disks.map((x, i) => `<option value="${i}">${x.number} · ${esc(x.model)} · ${fb(x.size)}</option>`).join(''); sel.value = String(disk); }
+  }
+  function setPage(p) {
+    page = p; hideContext();
+    for (const b of document.querySelectorAll('[data-page]')) { if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+    for (const b of document.querySelectorAll('[data-page-body]')) b.hidden = b.dataset.pageBody !== p;
+    $('#side').hidden = p !== 'partitions' || !data; $('main').scrollTop = 0;
+  }
+  for (const b of document.querySelectorAll('[data-page]')) b.onclick = () => setPage(b.dataset.page);
+  for (const sel of document.querySelectorAll('[data-disk]')) sel.onchange = () => { disk = Number(sel.value); seg = 0; show(); };
   function hideContext(restoreFocus = false) {
     const menu = $('#contextMenu');
     if (menu.hidden) return;
@@ -127,7 +154,7 @@
     if (restoreFocus && contextTarget) document.querySelector(`[data-d="${contextTarget.d}"][data-s="${contextTarget.s}"]${contextTarget.kind === 'disk' ? '[data-target="disk"]' : ':not([data-target="disk"])'}`)?.focus();
     contextTarget = null;
   }
-  function show() { hideContext(); renderMaps(); renderDetails(); renderActions(); renderQueue(); }
+  function show() { hideContext(); renderMaps(); renderDetails(); renderActions(); renderQueue(); $('#side').hidden = page !== 'partitions'; }
   function showContext(target, x, y) {
     if (!data || loading || document.querySelector('dialog[open]')) return;
     const d = Number(target.dataset.d), s = Number(target.dataset.s), kind = target.dataset.target === 'disk' ? 'disk' : 'partition';
@@ -270,7 +297,7 @@
 
   async function load() {
     if (loading) return; loading = true; hideContext();
-    $('#btnRefresh').disabled = true; $('#actions').innerHTML = ''; $('#details').hidden = true; $('#maps').innerHTML = ''; $('#queue').hidden = true;
+    $('#btnRefresh').disabled = true; $('#side').hidden = true; for (const c of document.querySelectorAll('.card[data-act]')) c.disabled = true; $('#details').hidden = true; $('#maps').innerHTML = ''; $('#queue').hidden = true;
     $('#status').hidden = false; $('#status').textContent = 'Odczytuję dyski…';
     try {
       data = await window.paker.listDisks();
@@ -289,7 +316,7 @@
 
   document.addEventListener('click', async (e) => {
     const choice = e.target.closest('[data-menu]');
-    if (choice) { const mode = contextTarget?.kind; hideContext(); if (choice.dataset.menu === 'report') await window.paker.saveReport(); else $(mode === 'disk' ? '#disk' : '#part').scrollIntoView({ block: 'nearest' }); return; }
+    if (choice) { const mode = contextTarget?.kind; hideContext(); if (choice.dataset.menu === 'report') await window.paker.saveReport(); else { setPage('partitions'); $('#more').open = true; $(mode === 'disk' ? '#disk' : '#part').scrollIntoView({ block: 'nearest' }); } return; }
     if (!e.target.closest('#contextMenu')) hideContext();
     if (loading || !data) return;
     const t = e.target.closest('[data-d][data-s]');
@@ -300,7 +327,7 @@
       const allowed = actionsFor(kind).find(x => x.id === a.dataset.act && !x.lock);
       hideContext();
       if (!allowed || a.disabled) return;
-      if (allowed.id === 'sizecheck') { $('#btnSize')?.scrollIntoView({ block: 'nearest' }); $('#btnSize')?.click(); }
+      if (allowed.id === 'sizecheck') { $('#more').open = true; $('#btnSize')?.scrollIntoView({ block: 'nearest' }); $('#btnSize')?.click(); }
       else if (allowed.id === 'tablecheck') await checkTable();
       else if (allowed.id === 'health') await checkHealth();
       else if (allowed.id === 'surface') openScan();
@@ -574,7 +601,6 @@
       if (n != null) { await load(); $('#status').hidden = false; $('#status').textContent = `Przywrócono tablicę partycji na dysku ${n}.`; }
     } catch (e) { $('#status').hidden = false; $('#status').textContent = 'Nie przywrócono: ' + clean(e); }
   };
-  $('#btnSite').onclick = () => window.paker.openSite();
   $('#btnFeedback').onclick = async () => { $('#fbImg').src = await window.paker.feedbackShot(); $('#fbSend').disabled = !$('#fbText').value.trim(); $('#fb').showModal(); };
   $('#fbText').oninput = () => { $('#fbSend').disabled = !$('#fbText').value.trim(); };
   $('#fbCancel').onclick = () => $('#fb').close();

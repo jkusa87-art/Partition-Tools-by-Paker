@@ -167,3 +167,40 @@ header select option{color:#000}
 .partition-image-list table{width:100%;font-size:12px}
 .partition-image-list td,.partition-image-list th{white-space:nowrap}
 .partition-image-list label{display:flex;align-items:center;gap:6px;margin:0}
+
+/* ───────── układ: działy | treść | operacje na zaznaczonej partycji ───────── */
+header .with-icon, nav button { display: flex; align-items: center; gap: 9px; }
+header svg, nav svg, .card svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 190px minmax(0,1fr) auto; }
+nav { padding: 12px 8px; border-right: 1px solid rgba(120,144,156,.28); display: flex; flex-direction: column; gap: 3px; overflow: auto; }
+nav button { background: transparent; text-align: left; padding: 10px 12px; }
+nav svg { color: var(--teal-dark); }
+nav button[aria-current] { background: rgba(0,166,146,.16); font-weight: 600; }
+.shell main { min-width: 0; padding: 12px 18px 20px; }
+.shell .banner { border-radius: 8px; padding: 6px 12px; margin-bottom: 10px; font-size: 13px; }
+#side { width: 262px; overflow: auto; padding: 12px; border-left: 1px solid rgba(120,144,156,.28); }
+#side h3 { margin: 2px 0; font-size: 17px; overflow-wrap: anywhere; }
+.use { height: 7px; border-radius: 9px; background: rgba(120,144,156,.3); margin: 8px 0 4px; overflow: hidden; } .use i { display: block; height: 100%; background: var(--teal-dark); }
+#actions { margin-top: 10px; }
+#actions button { width: 100%; display: grid; grid-template-columns: 22px minmax(0,1fr); gap: 9px; text-align: left; background: transparent; padding: 9px 8px; }
+#actions button:not(:disabled):hover { background: rgba(120,144,156,.2); }
+#actions .context-icon { width: 20px; height: 20px; color: var(--teal-dark); } #actions .danger, #actions .danger .context-icon { color: #c62828; }
+#actions small { display: block; font-size: 11px; color: var(--muted); } #actions button:disabled { opacity: .62; }
+#actions summary, #more > summary { cursor: pointer; padding: 8px; font-weight: 600; }
+#more > summary { padding: 2px 0; }
+#more .cols { gap: 26px; }
+.page h2 { margin: 4px 0; font-size: 21px; } .lead { margin: 0 0 12px; color: var(--muted); }
+.target { display: block; margin-bottom: 12px; } .target select { font: inherit; padding: 6px 8px; max-width: 100%; border: 1px solid #b0bec5; border-radius: 8px; background: #fff; color: inherit; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px,100%), 1fr)); gap: 10px; max-width: 980px; }
+.card { display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 14px; background: #fff; border: 1px solid rgba(120,144,156,.4); border-radius: 12px; }
+.card svg { width: 30px; height: 30px; color: var(--teal-dark); } .card b { display: block; font-size: 15px; } .card small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.card em { display: block; margin-top: 6px; font-size: 12px; font-style: normal; font-weight: 600; }
+.card:not(:disabled):hover { background: #eef7f6; border-color: var(--teal-dark); } .card:disabled { opacity: 1; } .card:disabled svg, .card:disabled b { opacity: .55; }
+nav button:focus-visible, #side button:focus-visible, .card:focus-visible, summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+:root[data-theme="dark"] .card, :root[data-theme="dark"] .target select { background: #222a2e; } :root[data-theme="dark"] .card:not(:disabled):hover { background: #263a3a; }
+:root[data-theme="dark"] #actions .danger, :root[data-theme="dark"] #actions .danger .context-icon { color: #ff9a9a; }
+:root[data-theme="dark"] nav svg, :root[data-theme="dark"] .card svg, :root[data-theme="dark"] #actions .context-icon { color: var(--teal); }
+@media (max-width: 1050px) { .shell { grid-template-columns: 58px minmax(0,1fr) auto; } nav button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } nav button { justify-content: center; } #side { width: 220px; } }
+.panel { overflow-x: auto; }
+@media (max-width: 1050px) { .map { flex-direction: column; gap: 6px; } .info { width: auto; } .seg { min-width: 62px; } #table th:nth-child(3), #table td:nth-child(3) { display: none; } .cards { grid-template-columns: 1fr; } }
+header #paker-settings { color: #fff; opacity: 1; border-color: rgba(255,255,255,.55); }

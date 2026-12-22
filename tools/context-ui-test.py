@@ -11,6 +11,7 @@ with sync_playwright() as p:
   errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
   page.goto(pathlib.Path('desktop/renderer/index.html').resolve().as_uri())
   page.locator('.seg').first.wait_for()
+  go=lambda name: page.locator(f'nav [data-page="{name}"]').click()
   page.locator('.seg[data-d="0"][data-s="4"]').click(button='right')
   menu=page.locator('#contextMenu'); assert menu.is_visible()
   assert menu.locator('[data-act="label"]').is_enabled()
@@ -81,6 +82,7 @@ with sync_playwright() as p:
   page.locator('.seg[data-d="1"][data-s="1"]').click(button='right');menu.locator('[data-act="partimage"]').click()
   assert boxes.nth(1).is_checked() and not boxes.nth(0).is_checked();page.locator('#partitionImageClose').click()
   assert page.locator('#actions [data-act="partimage"]').is_enabled()
+  go('images')
   page.locator('#btnImageReader').click();assert page.locator('#readerDialog').is_visible();page.locator('#readerStart').click();expect(page.locator('#readerStatus')).to_have_text('SHA-256 zgodna z raportem.');expect(page.locator('#readerTable')).to_contain_text('0x07');assert page.evaluate('calls.at(-1).sectorChoice')=='auto';assert page.evaluate('calls.at(-1).verify') is True
   page.locator('#readerHexDetails summary').click();page.locator('#readerOffset').fill('32768');page.locator('#readerHexRead').click();expect(page.locator('#readerHex')).to_contain_text('000000008000');assert page.evaluate('calls.at(-1)')==32768
   page.locator('#readerOffset').fill('-1');page.locator('#readerHexRead').click();expect(page.locator('#readerHexError')).to_have_text('Offset poza obrazem.');page.locator('#readerClose').click()
@@ -89,6 +91,7 @@ with sync_playwright() as p:
   page.evaluate('window.paker.convertVhd=async scope=>{calls.push(scope);return {status:"completed",phase:"verify",size:4194304,copied:4194304,verified:4194304,file:"partition.vhd",payloadSha256:"partition123",sha256:"vhd123",manifest:"partition.vhd.sha256.json",warnings:[]}}')
   page.locator('#btnPimgVhd').click();expect(page.locator('#vhdTitle')).to_contain_text('.pimg');expect(page.locator('#vhdIntro')).to_contain_text('MBR/GPT (NTFS)');expect(page.locator('#vhdHint')).to_contain_text('Bez montowania');page.locator('#vhdStart').click();expect(page.locator('#vhdResult')).to_contain_text('partition123');assert page.evaluate('calls.at(-1)')=='partition';page.locator('#vhdClose').click()
   page.evaluate('window.paker.convertVhd=async()=>({status:"failed",partial:"bad.vhd.partial",error:"Suma SHA-256 obrazu nie zgadza się z raportem."})');page.locator('#btnVhd').click();page.locator('#vhdStart').click();expect(page.locator('#vhdResult')).to_contain_text('Nie ukończono VHD.');expect(page.locator('#vhdResult')).to_contain_text('bad.vhd.partial');page.locator('#vhdClose').click()
+  go('partitions')
   page.locator('.info[data-d="0"]').click(button='right');assert menu.locator('[data-act="restoreplan"]').is_disabled();page.keyboard.press('Escape')
   page.locator('.info[data-d="1"]').click(button='right');menu.locator('[data-act="restoreplan"]').click();page.locator('#restorePlanStart').click();expect(page.locator('#restorePlanStatus')).to_have_text('Plan zablokowany. Zapis nie jest dostępny.');expect(page.locator('#restorePlanReasons')).to_contain_text('Rozmiar obrazu i dysku jest różny.');assert page.evaluate('calls.at(-1).disk')==1;page.locator('#restorePlanClose').click()
   page.evaluate('() => { window.paker.inspectRestorePlan=async x=>({status:"checked",writeEnabled:false,reasons:[],disk:{number:x.disk,model:"Test dysk",size:x.size,sector:512,style:"RAW"},source:{file:"sample.img",size:x.size,sha256:"abc",hashStatus:"match"},native:{number:x.disk,size:x.size,sector:512,deviceGuid:"guid"}}); }');page.locator('.info[data-d="1"]').click(button='right');menu.locator('[data-act="restoreplan"]').click();page.locator('#restorePlanStart').click();expect(page.locator('#restorePlanStatus')).to_have_text('Kontrole wstępne zaliczone. Zapis nie jest dostępny.');page.locator('#restorePlanClose').click()
@@ -213,6 +216,23 @@ with sync_playwright() as p:
       page.keyboard.press('Escape');expect(menu).to_be_hidden()
   assert set(known_icons)==set(labels) and len(set(known_icons.values()))==len(labels)
   print('PASS: all 18 context glyphs, full labels and accessible names, both themes, geometry/hit-testing, contrast, real icon clicks, danger, protected actions and keyboard')
+  # Działy: karty robią to samo co menu, wybór dysku działa, a układ mieści się w oknie w każdym języku.
+  page.evaluate("document.documentElement.dataset.theme='light'")
+  page.locator(disk_mbr).click();go('diag');page.locator('.card[data-act="health"]').click();expect(page.locator('#healthDialog')).to_be_visible();page.locator('#healthClose').click()
+  page.locator('[data-page-body="diag"] [data-disk]').select_option('2');go('convert')
+  assert page.locator('.card[data-act="init"]').is_enabled() and page.locator('.card[data-act="convert"]').is_disabled()
+  assert page.locator('.card[data-act="convert"] em').inner_text()=='Dysk jest pusty. Najpierw go zainicjuj.'
+  page.locator('.card[data-act="init"]').click();expect(page.locator('#opd')).to_be_visible();page.locator('#opCancel').click()
+  go('partitions');page.locator(data_part).click()
+  assert page.locator('#side').is_visible() and page.locator('#actions > [data-act]').evaluate_all("b=>b.map(x=>x.dataset.act)")==['resize','label','letter','format','delete','browse']
+  page.locator('#actions > [data-act="format"]').click();expect(page.locator('#opTitle')).to_contain_text('Formatuj');page.locator('#opCancel').click()
+  page.locator('#actions summary').click();page.locator('#actions [data-act="sizecheck"]').click();expect(page.locator('#sizeOut')).to_contain_text('Najmniejszy rozmiar:')
+  for size in [(820,560),(1000,650),(1500,900)]:
+    page.set_viewport_size({'width':size[0],'height':size[1]})
+    for name in ['partitions','images','convert','diag','repair']:
+      go(name);assert page.evaluate("document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight && document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth"),(size,name,page.evaluate("[document.documentElement.scrollWidth,document.documentElement.scrollHeight,document.querySelector(\"main\").scrollWidth,document.querySelector(\"main\").clientWidth]"))
+      if os.environ.get('PAKER_SHOTS'): page.screenshot(path=f"{os.environ['PAKER_SHOTS']}/{size[0]}-{name}.png")
+  print('PASS: sections, cards, drive picker, side panel, layout')
   assert not errors, errors
   print('PASS: right-click map/table/free/disk, queue label target, protected disabled, check table, health, scan, browse, image, RAW reader, HEX, mismatch, VHD conversion, read-only restore plan, visual resize, bounds, stale response, keyboard, dark mode, no JS errors')
   browser.close()

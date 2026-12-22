@@ -16,33 +16,52 @@
     </div>
     <div class="actions">
       <select id="lang" aria-label="Language" data-notr></select>
-      <button id="btnRefresh">Odśwież</button>
-      <button id="btnImageReader">Otwórz obraz RAW…</button>
-      <button id="btnVhd">RAW → VHD…</button>
-      <button id="btnPimgVhd">PIMG → VHD…</button>
-      <button id="btnReport">Zapisz raport</button>
-      <button id="btnRestore">Przywróć tablicę…</button>
-      <button id="btnFeedback">Prześlij uwagi</button>
-      <button id="btnSite">Strona programu</button>
+      <button id="btnRefresh" class="with-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg><span>Odśwież</span></button>
     </div>
   </header>
-  <div class="banner">Zmiany trafiają najpierw do kolejki. Na dysku nic się nie dzieje, dopóki nie klikniesz „Zastosuj”.<span id="demo" hidden> Tryb demo: dane przykładowe.</span></div>
+  <div class="shell">
+  <nav aria-label="Działy"><button type="button" data-page="partitions" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>Partycje</span></button><button type="button" data-page="images"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13v13H4zM8 7V4h12v12h-3"/></svg><span>Obrazy i kopie</span></button><button type="button" data-page="convert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4"/></svg><span>Konwersja</span></button><button type="button" data-page="diag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Diagnostyka</span></button><button type="button" data-page="repair"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6a4 4 0 0 1 5-3l-2.5 2.5 2 2L21 5a4 4 0 0 1-5.5 5L8 17.5a2 2 0 1 1-3-3L12.500 7z"/></svg><span>Naprawa</span></button></nav>
   <main>
     <div id="status" class="empty">Odczytuję dyski…</div>
-    <div id="maps"></div>
+    <section class="page" data-page-body="partitions">
+    <div class="banner">Zmiany trafiają najpierw do kolejki. Na dysku nic się nie dzieje, dopóki nie klikniesz „Zastosuj”.<span id="demo" hidden> Tryb demo: dane przykładowe.</span></div>
     <section class="panel" id="queue" hidden>
       <h3>Oczekujące operacje</h3><ol id="qList"></ol>
       <div class="row"><button id="qUndo">Cofnij ostatnią</button><button id="qClear">Wyczyść</button><button id="qApply" class="dark">Zastosuj</button></div>
     </section>
-    <div id="actions" class="toolbar"></div>
+    <div id="maps"></div>
     <div id="details" hidden>
       <section class="panel"><h3 id="diskTitle"></h3><div id="notes"></div><table id="table"></table></section>
+      <details class="panel" id="more"><summary>Szczegóły partycji i dysku</summary>
       <section class="cols">
-        <div class="panel"><h3 id="partTitle"></h3><div id="part"></div></div>
-        <div class="panel"><h3>Dysk</h3><div id="disk"></div></div>
-      </section>
+        <div><h3 id="partTitle"></h3><div id="part"></div></div>
+        <div><h3>Dysk</h3><div id="disk"></div></div>
+      </section></details>
     </div>
+    </section>
+    <section class="page" data-page-body="images" hidden>
+      <h2>Obrazy i kopie</h2><p class="lead">Zapisz cały dysk albo wybrane partycje do pliku i wróć do nich później.</p>
+      <label class="target">Wybrany dysk: <select data-disk data-notr></select></label>
+      <div class="cards"><button type="button" class="card" data-act="image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v11H3zM6 11h2m4 4v6m-3-3 3 3 3-3"/></svg><span><b>Utwórz obraz dysku (SHA-256)</b><small>Kopia całego dysku w jednym pliku, z sumą kontrolną.</small><em hidden></em></span></button><button type="button" class="card" data-act="partimage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v11H3zM10 4v11m6-11v11M12 16v5m-3-3 3 3 3-3"/></svg><span><b>Obrazy wybranych partycji</b><small>Osobny plik dla każdej zaznaczonej partycji.</small><em hidden></em></span></button><button type="button" class="card" id="btnImageReader"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v11H3zM3 6v14"/></svg><span><b>Otwórz obraz RAW…</b><small>Zajrzyj do zapisanego obrazu bez zmieniania go.</small><em hidden></em></span></button><button type="button" class="card" id="btnVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM14 8h6v11H9v-4"/></svg><span><b>RAW → VHD…</b><small>Zamień obraz dysku na wirtualny dysk, który otworzy Windows.</small><em hidden></em></span></button><button type="button" class="card" id="btnPimgVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM9 5v7M14 8h6v11H9v-4"/></svg><span><b>PIMG → VHD…</b><small>Zamień obraz partycji na wirtualny dysk danych.</small><em hidden></em></span></button></div>
+    </section>
+    <section class="page" data-page-body="convert" hidden>
+      <h2>Konwersja</h2><p class="lead">Zmień rodzaj tablicy partycji. Pliki zostają na miejscu, ale najpierw zrób kopię.</p>
+      <label class="target">Wybrany dysk: <select data-disk data-notr></select></label>
+      <div class="cards"><button type="button" class="card" data-act="convert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4"/></svg><span><b>Konwertuj dysk na GPT</b><small>GPT obsługuje dyski większe niż 2 TB i jest wymagany przez Windows 11.</small><em hidden></em></span></button><button type="button" class="card" data-act="init"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM6 15h2m8-5h6m-3-3v6"/></svg><span><b>Zainicjuj dysk</b><small>Przygotuj nowy, pusty dysk do pracy.</small><em hidden></em></span></button></div>
+    </section>
+    <section class="page" data-page-body="diag" hidden>
+      <h2>Diagnostyka</h2><p class="lead">Sprawdź stan dysku. Te testy tylko czytają, niczego nie zmieniają.</p>
+      <label class="target">Wybrany dysk: <select data-disk data-notr></select></label>
+      <div class="cards"><button type="button" class="card" data-act="health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4M3 3h18v18H3z"/></svg><span><b>Diagnostyka SMART / NVMe (Windows)</b><small>Temperatura, zużycie i liczniki błędów.</small><em hidden></em></span></button><button type="button" class="card" data-act="surface"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h14v14H3zM6 8h8M6 12h4M20.500 16.500a4 4 0 1 1-8 0 4 4 0 0 1 8 0m-1 3 2.500 2.500"/></svg><span><b>Test odczytu powierzchni</b><small>Szuka miejsc, których dysk nie potrafi odczytać.</small><em hidden></em></span></button><button type="button" class="card" data-act="tablecheck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v17H3zM3 8h18M9 8v12M3 14h6m5 1 2 2 4-5"/></svg><span><b>Sprawdź tablicę partycji</b><small>Porównuje spis partycji z tym, co widzi Windows.</small><em hidden></em></span></button><button type="button" class="card" id="btnReport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8m-8 4h8"/></svg><span><b>Zapisz raport</b><small>Opis wszystkich dysków i partycji w pliku.</small><em hidden></em></span></button><button type="button" class="card" id="btnFeedback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span><b>Prześlij uwagi</b><small>Napisz do nas i dołącz zrzut okna.</small><em hidden></em></span></button></div>
+    </section>
+    <section class="page" data-page-body="repair" hidden>
+      <h2>Naprawa</h2><p class="lead">Wróć do wcześniejszego stanu po nieudanej zmianie.</p>
+      <label class="target">Wybrany dysk: <select data-disk data-notr></select></label>
+      <div class="cards"><button type="button" class="card" id="btnRestore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 3v5.500h5.500"/></svg><span><b>Przywróć tablicę…</b><small>Odtwórz spis partycji z kopii zapisanej przed konwersją.</small><em hidden></em></span></button><button type="button" class="card" data-act="restoreplan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8V2H8zM8 4H5v17h14V4h-3M8 13l3 3 5-6"/></svg><span><b>Sprawdź plan przywracania RAW</b><small>Sprawdza, czy obraz pasuje do wybranego dysku. Niczego nie zapisuje.</small><em hidden></em></span></button></div>
+    </section>
   </main>
+  <aside id="side" aria-label="Operacje na zaznaczonej partycji" hidden><div id="sideHead"></div><div id="actions"></div></aside>
+  </div>
   <div id="contextMenu" role="menu" aria-label="Operacje dyskowe" hidden></div>
   <dialog id="checkDialog"><h3 id="checkTitle"></h3><p id="checkOut"></p><div class="row"><button id="checkClose">Zamknij</button></div></dialog>
   <dialog id="healthDialog"><h3 id="healthTitle"></h3><div id="healthOut" aria-live="polite"></div><p class="note">Liczniki dostarczane przez Windows zależą od dysku i sterownika. Nie są kompletnym raportem SMART/NVMe.</p><div class="row"><button id="healthClose">Zamknij</button></div></dialog>
