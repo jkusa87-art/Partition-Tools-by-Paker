@@ -1,0 +1,7 @@
+# Prywatność / Privacy — Partition Tools by Paker
+
+**PL.** Bez konta, reklam śledzących i statystyk. Program pracuje tylko na Twoim komputerze. Dziennik `operations.jsonl` w folderze danych programu zapisuje wykonane kroki oraz identyfikatory dysków i partycji. Obrazy dysków zapisujesz tam, gdzie wskażesz; mogą zawierać prywatne i usunięte pliki, więc przechowuj je bezpiecznie. „Wyślij uwagi” otwiera pocztę z gotową wiadomością, którą wysyłasz sam. Pasek u dołu pobiera listę i ikony innych programów Paker ze strony pakersoft.com (bez ciasteczek; serwer widzi adres IP, jak przy każdym wejściu na stronę). Przycisk „Prześlij uwagi” otwiera formularz na pakersoft.com i przekazuje mu nazwę programu, wersję, system i język; wiadomość wysyłasz sam.
+
+**EN.** No account, tracking ads or analytics. The program works only on your computer. The `operations.jsonl` log in the program’s data folder records the steps performed and disk and partition identifiers. Disk images are saved where you choose; they may contain private and deleted files, so keep them safe. “Send feedback” opens your mail with a prepared message that you send yourself. The bottom bar loads the list and icons of other Paker programs from pakersoft.com (no cookies; the server sees your IP address, as with any website visit). The “Send feedback” button opens a form on pakersoft.com and passes it the program name, version, system and language; you send the message yourself.
+
+Kontakt / Contact: pakersoft@gmail.com

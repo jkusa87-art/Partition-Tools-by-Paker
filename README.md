@@ -1,5 +1,7 @@
 # Partition Tools by Paker – Twoje dyski jak na dłoni
 
+[English](README.en.md)
+
 Darmowy program (GPL v3) do partycji w Windows 10/11, bez konta.
 
 ## Co potrafi (0.3)
