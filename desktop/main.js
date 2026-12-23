@@ -2,7 +2,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, powerSaveBlocker } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const saveDir = require('./paker-folder')('Narzędzia partycji', 'Partition Tools'); // Pobrane/Paker/<nazwa>, do zmiany w ustawieniach
+const saveDir = require('./paker-folder')('Narzędzia partycji', 'Partition Tools'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
 const disks = require('./lib/disks');
 const { textReport } = require('./lib/layout');
 const { createQueue } = require('./lib/queue');
