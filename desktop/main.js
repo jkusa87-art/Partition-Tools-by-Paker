@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, powerSaveBlocker } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const saveDir = require('./paker-folder')('Narzędzia partycji', 'Partition Tools'); // Pobrane/Paker/<nazwa>, do zmiany w ustawieniach
 const disks = require('./lib/disks');
 const { textReport } = require('./lib/layout');
 const { createQueue } = require('./lib/queue');
@@ -18,7 +19,9 @@ function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywr
 function diagnosticGuard() { noRestore(); if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.'); }
 
 // kopie tablic partycji sprzed konwersji
-const backups = () => path.join(app.getPath('documents'), 'Partition Tools - kopie');
+const oldBackups = () => path.join(app.getPath('documents'), 'Partition Tools - kopie'); // do wersji 0.3.27
+const backups = () => path.join(saveDir.current(), 'Kopie tablic partycji');
+const hasBackup = (d) => { try { return fs.readdirSync(d).some((n) => /\.ptbak$/i.test(n)); } catch { return false; } };
 const SITE = 'https://pakersoft.com/';
 const MAIL = 'pakersoft@gmail.com';
 let win = null, last = null, shot = null;
@@ -76,7 +79,7 @@ async function copyRun(fn){
 ipcMain.handle('copy:start',(_e,{target,job})=>copyRun(async signal=>{
   if(!Number.isSafeInteger(target?.disk)||target.disk<0||!['disk','partitions'].includes(job?.scope)||!['normal','rescue'].includes(job.mode))throw Error('Nieprawidłowy dysk.');
   let output;
-  if(job.scope==='disk'){const pick=await dialog.showSaveDialog(win,{title:'Zapisz kopię dysku',defaultPath:path.join(app.getPath('documents'),`Dysk-${target.disk}-${new Date().toISOString().slice(0,10)}.img`),filters:[{name:'Obraz sektorowy',extensions:['img']}]});output=pick.canceled?null:pick.filePath;}
+  if(job.scope==='disk'){const pick=await dialog.showSaveDialog(win,{title:'Zapisz kopię dysku',defaultPath:path.join(saveDir(),`Dysk-${target.disk}-${new Date().toISOString().slice(0,10)}.img`),filters:[{name:'Obraz sektorowy',extensions:['img']}]});output=pick.canceled?null:pick.filePath;}
   else{const pick=await dialog.showOpenDialog(win,{title:'Gdzie zapisać kopię partycji?',properties:['openDirectory','createDirectory']});output=pick.canceled?null:pick.filePaths[0];}
   if(!output)return {status:'no-file'};
   return disks.copyJob().start(target,job,output,signal,copyProgress);
@@ -115,7 +118,7 @@ ipcMain.handle('image:vhd',async(_e,scope='disk')=>{
     if(pick.canceled||!pick.filePaths[0])return {status:'no-file'};
     if(vhdController.signal.aborted)return {status:'cancelled'};
     const source=pick.filePaths[0],expected=await (scope==='partition'?partitionVhd:fixedVhd).prepareSource(source);
-    const save=await dialog.showSaveDialog(win,{title:'Zapisz nowy dysk VHD',defaultPath:path.join(app.getPath('documents'),path.parse(source).name+'.vhd'),filters:[{name:'Wirtualny dysk twardy',extensions:['vhd']}]});
+    const save=await dialog.showSaveDialog(win,{title:'Zapisz nowy dysk VHD',defaultPath:path.join(saveDir(),path.parse(source).name+'.vhd'),filters:[{name:'Wirtualny dysk twardy',extensions:['vhd']}]});
     if(save.canceled||!save.filePath)return {status:'no-file'};
     return await (scope==='partition'?disks.restorePartitionToVhd:disks.convertToVhd)(source,save.filePath,expected,vhdController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('vhd:progress',p);});
   }finally{vhdController=null;inspecting=false;}
@@ -146,7 +149,7 @@ ipcMain.handle('table:restore', async () => {
   restoring = true;
   try {
   convert.setBackupDir(backups());
-  const pick = await dialog.showOpenDialog(win, { title: 'Kopia tablicy partycji', defaultPath: backups(), properties: ['openFile'], filters: [{ name: 'Kopia tablicy partycji', extensions: ['ptbak'] }] });
+  const pick = await dialog.showOpenDialog(win, { title: 'Kopia tablicy partycji', defaultPath: !hasBackup(backups()) && hasBackup(oldBackups()) ? oldBackups() : backups(), properties: ['openFile'], filters: [{ name: 'Kopia tablicy partycji', extensions: ['ptbak'] }] });
   if (pick.canceled || !pick.filePaths[0]) return null;
   if ((await fs.promises.stat(pick.filePaths[0])).size > 4 * 1024 * 1024) throw new Error('To nie jest kopia tablicy partycji.');
   const text = await fs.promises.readFile(pick.filePaths[0], 'utf8');
@@ -163,7 +166,7 @@ ipcMain.handle('table:restore', async () => {
 ipcMain.handle('report:save', async () => {
   if (!last) return null;
   const name = `Partycje-${new Date().toISOString().slice(0, 10)}.txt`;
-  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Tekst', extensions: ['txt'] }] });
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(saveDir(), name), filters: [{ name: 'Tekst', extensions: ['txt'] }] });
   if (r.canceled || !r.filePath) return null;
   await fs.promises.writeFile(r.filePath, '﻿' + textReport(last), 'utf8');
   return r.filePath;
