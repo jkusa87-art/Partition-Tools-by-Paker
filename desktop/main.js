@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, powerSaveBlocker } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const disks = require('./lib/disks');
@@ -66,24 +66,27 @@ ipcMain.handle('disk:scan', async (_e,{target,mode}) => {
   finally { scanController=null; inspecting=false; }
 });
 ipcMain.handle('scan:cancel', () => { scanController?.abort(); });
-ipcMain.handle('disk:image', async (_e,target) => {
-  diagnosticGuard(); inspecting=true; imageController=new AbortController();
-  try {
-    if(!Number.isSafeInteger(target?.disk)||target.disk<0)throw Error('Nieprawidłowy dysk.');
-    const pick=await dialog.showSaveDialog(win,{title:'Zapisz obraz dysku',defaultPath:path.join(app.getPath('documents'),`Dysk-${target.disk}-${new Date().toISOString().slice(0,10)}.img`),filters:[{name:'Obraz sektorowy',extensions:['img']}]});
-    if(pick.canceled||!pick.filePath)return {status:'no-file'};
-    return await disks.imageDisk(target,pick.filePath,imageController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('image:progress',p);});
-  } finally {imageController=null;inspecting=false;}
-});
-ipcMain.handle('disk:partition-image',async(_e,{target,selection})=>{
-  diagnosticGuard();inspecting=true;imageController=new AbortController();
-  try{
-    if(!Number.isSafeInteger(target?.disk)||target.disk<0||!Array.isArray(selection)||!selection.length)throw Error('Wybierz partycje do skopiowania.');
-    const pick=await dialog.showOpenDialog(win,{properties:['openDirectory'],defaultPath:app.getPath('documents')});
-    if(pick.canceled||!pick.filePaths[0])return {status:'no-file'};
-    return await disks.imagePartitions(target,selection,pick.filePaths[0],imageController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('image:progress',p);});
-  }finally{imageController=null;inspecting=false;}
-});
+let copied=null; // ostatnia kopia – do przycisku „Pokaż w folderze”
+const copyProgress=p=>{if(win&&!win.isDestroyed()){win.webContents.send('copy:progress',p);const all=p.size*2||1;win.setProgressBar(Math.min(1,Math.max(.01,((p.copied||0)+(p.bad||0)+(p.verified||0))/all)));}};
+async function copyRun(fn){
+  diagnosticGuard();inspecting=true;imageController=new AbortController();const awake=powerSaveBlocker.start('prevent-app-suspension');
+  try{const r=await fn(imageController.signal);if(r.results?.length)copied=r.results[r.results.length-1].file||r.folder||null;return r;}
+  finally{powerSaveBlocker.stop(awake);imageController=null;inspecting=false;if(win&&!win.isDestroyed())win.setProgressBar(-1);}
+}
+ipcMain.handle('copy:start',(_e,{target,job})=>copyRun(async signal=>{
+  if(!Number.isSafeInteger(target?.disk)||target.disk<0||!['disk','partitions'].includes(job?.scope)||!['normal','rescue'].includes(job.mode))throw Error('Nieprawidłowy dysk.');
+  let output;
+  if(job.scope==='disk'){const pick=await dialog.showSaveDialog(win,{title:'Zapisz kopię dysku',defaultPath:path.join(app.getPath('documents'),`Dysk-${target.disk}-${new Date().toISOString().slice(0,10)}.img`),filters:[{name:'Obraz sektorowy',extensions:['img']}]});output=pick.canceled?null:pick.filePath;}
+  else{const pick=await dialog.showOpenDialog(win,{title:'Gdzie zapisać kopię partycji?',properties:['openDirectory','createDirectory']});output=pick.canceled?null:pick.filePaths[0];}
+  if(!output)return {status:'no-file'};
+  return disks.copyJob().start(target,job,output,signal,copyProgress);
+}));
+ipcMain.handle('copy:resume',(_e,options)=>copyRun(async signal=>{
+  const pick=await dialog.showOpenDialog(win,{title:'Wskaż mapę przerwanej kopii',properties:['openFile'],filters:[{name:'Mapa kopii',extensions:['map']}]});
+  if(pick.canceled||!pick.filePaths[0])return {status:'no-file'};
+  return disks.copyJob().resume(pick.filePaths[0],options,signal,copyProgress);
+}));
+ipcMain.handle('copy:show',()=>{if(copied)shell.showItemInFolder(copied);});
 ipcMain.handle('image:cancel',()=>{ imageController?.abort(); });
 
 function readerGuard() { noRestore(); if (queue.busy || last?.ops.length) throw Error('Najpierw zastosuj lub wyczyść pozostałe.'); }
@@ -177,7 +180,7 @@ ipcMain.handle('feedback:send', async (_e, { kind, text, withShot, withInfo }) =
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { convert.setBackupDir(backups()); createWindow(); });
+  app.whenReady().then(() => { process.env.PAKER_NOTES = app.getPath('userData'); convert.setBackupDir(backups()); createWindow(); });
   app.on('window-all-closed', () => app.quit());
 }
 

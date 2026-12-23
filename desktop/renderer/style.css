@@ -98,11 +98,6 @@ header select option{color:#000}
 #scanStats { font-variant-numeric:tabular-nums; }
 #scanResult { margin-top:12px; }
 
-#imageDialog {width:min(600px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;}
-#imageProgress {width:100%;height:18px;accent-color:var(--teal-dark);margin:8px 0;}
-#imageResult {overflow-wrap:anywhere;margin-top:12px;}
-#imageStats {font-variant-numeric:tabular-nums;}
-
 #readerDialog { width:min(780px,calc(100vw - 32px)); max-height:calc(100vh - 32px); overflow:auto; }
 #readerProgress {width:100%;height:18px;accent-color:var(--teal-dark);margin:8px 0;}
 #readerStatus,#readerInfo,#readerLayoutError,#readerHexError{overflow-wrap:anywhere;}
@@ -162,12 +157,6 @@ header select option{color:#000}
 :root[data-theme="dark"] .resize-handle { border-color:#c5f5ee; }
 @media(max-width:480px){ .resize-stats { grid-template-columns:1fr; } }
 
-#partitionImageDialog{width:min(760px,85vw);max-height:85vh;overflow:auto}
-.partition-image-list{overflow:auto;max-height:34vh}
-.partition-image-list table{width:100%;font-size:12px}
-.partition-image-list td,.partition-image-list th{white-space:nowrap}
-.partition-image-list label{display:flex;align-items:center;gap:6px;margin:0}
-
 /* ───────── układ: działy | treść | operacje na zaznaczonej partycji ───────── */
 header .with-icon, nav button { display: flex; align-items: center; gap: 9px; }
 header svg, nav svg, .card svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -204,3 +193,24 @@ nav button:focus-visible, #side button:focus-visible, .card:focus-visible, summa
 .panel { overflow-x: auto; }
 @media (max-width: 1050px) { .map { flex-direction: column; gap: 6px; } .info { width: auto; } .seg { min-width: 62px; } #table th:nth-child(3), #table td:nth-child(3) { display: none; } .cards { grid-template-columns: 1fr; } }
 header #paker-settings { color: #fff; opacity: 1; border-color: rgba(255,255,255,.55); }
+
+/* ───────── kopia dysku i partycji ───────── */
+#copy { --c-ok: #2e9e5b; --c-bad: #d64545; --c-todo: #d5dde2; max-width: 980px; padding: 14px 16px; }
+:root[data-theme="dark"] #copy { --c-ok: #3fbf74; --c-bad: #ff6b6b; --c-todo: #3a474e; }
+#copy label { cursor: pointer; } #copy input[type=checkbox], #copy input[type=radio] { accent-color: var(--teal-dark); }
+.copy-all { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; } .copy-all span { color: var(--muted); }
+#copyMap { display: flex; gap: 4px; margin: 10px 0 14px; overflow-x: auto; padding-bottom: 2px; }
+.cseg { position: relative; flex: 1 0 118px; min-width: 118px; overflow: hidden; border-radius: 8px; border: 2px solid rgba(120,144,156,.35); border-top: 8px solid var(--c); padding: 6px 8px; background: rgba(120,144,156,.08); }
+.cseg.on { border-color: var(--teal-dark); border-top-color: var(--c); background: rgba(0,166,146,.12); }
+.cseg > i { position: absolute; inset: 0 auto 0 0; background: var(--c); opacity: .14; pointer-events: none; }
+.cseg span, .cseg small { position: relative; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cseg small { color: var(--muted); }
+.cseg.free { --c: #90a4ae; border-style: dashed; border-top-style: solid; opacity: .75; flex-basis: 84px; min-width: 84px; } .cseg:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }
+.copy-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px,100%), 1fr)); gap: 8px; margin-bottom: 10px; }
+.copy-modes label { display: flex; gap: 9px; align-items: flex-start; padding: 10px 12px; border: 1px solid rgba(120,144,156,.45); border-radius: 10px; } .copy-modes label:has(:checked) { border-color: var(--teal-dark); background: rgba(0,166,146,.1); }
+.copy-modes small { display: block; color: var(--muted); margin-top: 2px; }
+#copyRescue { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px,100%), 1fr)); gap: 8px 18px; } #copyRescue label:not(.wide) { display: flex; justify-content: space-between; align-items: center; gap: 10px; } #copyRescue .wide { grid-column: 1 / -1; margin: 0; }
+#copyRescue select { font: inherit; padding: 5px 8px; border: 1px solid #b0bec5; border-radius: 8px; background: #fff; color: inherit; } :root[data-theme="dark"] #copyRescue select { background: #171c1f; border-color: #455a64; }
+.copy-go { align-items: center; flex-wrap: wrap; } #copySum { margin-right: auto; font-weight: 600; }
+#copyRun { margin-top: 12px; } #copyCells { width: 100%; height: 64px; display: block; } #copyBar { width: 100%; height: 16px; accent-color: var(--teal-dark); margin: 6px 0; } #copyStats { font-size: 13px; font-variant-numeric: tabular-nums; }
+.copy-legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 4px; } .copy-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; } .copy-legend .ok { background: var(--c-ok); } .copy-legend .bad { background: var(--c-bad); } .copy-legend .todo { background: var(--c-todo); }
+#copyOut { overflow-wrap: anywhere; } #copyOut p { margin: 8px 0; } #copyOut .good { font-weight: 700; color: var(--c-ok); } #copyOut .warn { font-weight: 700; color: var(--c-bad); } #copyOut .path { font-family: Consolas, monospace; font-size: 13px; } #copyOut button { margin: 4px 8px 4px 0; }

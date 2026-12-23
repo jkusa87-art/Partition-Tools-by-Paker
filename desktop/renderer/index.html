@@ -40,9 +40,36 @@
     </div>
     </section>
     <section class="page" data-page-body="images" hidden>
-      <h2>Obrazy i kopie</h2><p class="lead">Zapisz cały dysk albo wybrane partycje do pliku i wróć do nich później.</p>
+      <h2>Obrazy i kopie</h2><p class="lead">Zaznacz na mapie cały dysk albo tylko te partycje, które chcesz skopiować.</p>
       <label class="target">Wybrany dysk: <select data-disk data-notr></select></label>
-      <div class="cards"><button type="button" class="card" data-act="image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v11H3zM6 11h2m4 4v6m-3-3 3 3 3-3"/></svg><span><b>Utwórz obraz dysku (SHA-256)</b><small>Kopia całego dysku w jednym pliku, z sumą kontrolną.</small><em hidden></em></span></button><button type="button" class="card" data-act="partimage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v11H3zM10 4v11m6-11v11M12 16v5m-3-3 3 3 3-3"/></svg><span><b>Obrazy wybranych partycji</b><small>Osobny plik dla każdej zaznaczonej partycji.</small><em hidden></em></span></button><button type="button" class="card" id="btnImageReader"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v11H3zM3 6v14"/></svg><span><b>Otwórz obraz RAW…</b><small>Zajrzyj do zapisanego obrazu bez zmieniania go.</small><em hidden></em></span></button><button type="button" class="card" id="btnVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM14 8h6v11H9v-4"/></svg><span><b>RAW → VHD…</b><small>Zamień obraz dysku na wirtualny dysk, który otworzy Windows.</small><em hidden></em></span></button><button type="button" class="card" id="btnPimgVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM9 5v7M14 8h6v11H9v-4"/></svg><span><b>PIMG → VHD…</b><small>Zamień obraz partycji na wirtualny dysk danych.</small><em hidden></em></span></button></div>
+      <section class="panel" id="copy">
+        <label class="copy-all"><input type="checkbox" id="copyAll"> <b>Cały dysk</b> <span id="copyDisk"></span></label>
+        <div id="copyMap" role="group" aria-label="Partycje do skopiowania"></div>
+        <div class="copy-modes" role="radiogroup" aria-label="Rodzaj kopii">
+          <label><input type="radio" name="copyMode" value="normal" checked><span><b>Zwykła kopia</b><small>Dysk jest sprawny. Działający Windows też można skopiować.</small></span></label>
+          <label><input type="radio" name="copyMode" value="rescue"><span><b>Ratowanie uszkodzonego dysku</b><small>Omija miejsca, których nie da się odczytać. Kopię można przerwać i wznowić.</small></span></label>
+        </div>
+        <div id="copyNormal"><label><input type="checkbox" id="copyShadow" checked> Migawka Windows (VSS): spójna kopia dysku, który jest w użyciu</label></div>
+        <div id="copyRescue" hidden>
+          <label>Kierunek: <select id="rBack"><option value="">od początku</option><option value="1">od końca</option></select></label>
+          <label>Po błędzie przeskocz: <select id="rSkip"><option value="0">nic</option><option value="1">1 MB</option><option value="16" selected>16 MB</option><option value="64">64 MB</option><option value="256">256 MB</option><option value="1024">1 GB</option></select></label>
+          <label>Omijaj miejsca czytane dłużej niż: <select id="rSlow"><option value="0">nie omijaj</option><option value="2">2 s</option><option value="5" selected>5 s</option><option value="10">10 s</option></select></label>
+          <label>Ponowne próby uszkodzonych sektorów: <select id="rRetries"><option>0</option><option selected>1</option><option>3</option><option>5</option></select></label>
+          <label>Nieodczytane miejsca wypełnij: <select id="rMark"><option value="">zerami</option><option value="1">znacznikiem PAKER</option></select></label>
+          <label class="wide"><input type="checkbox" id="rRefine" checked> Na koniec wróć do pominiętych miejsc i czytaj je sektor po sektorze</label>
+          <p class="note wide">Najpierw kopiowane jest to, co czyta się bez problemu. Jeśli dysk szybko się poddaje, spróbuj od końca i z większym przeskokiem, a doczytywanie zostaw na później.</p>
+        </div>
+        <div class="row copy-go"><span id="copySum" aria-live="polite"></span><button type="button" id="copyResume" hidden>Wznów przerwaną kopię…</button><button type="button" id="copyStart" class="dark">Utwórz kopię…</button></div>
+        <div id="copyRun" hidden>
+          <canvas id="copyCells" width="600" height="64" role="img" aria-label="Mapa postępu kopii" hidden></canvas>
+          <div class="copy-legend" id="copyLegend" hidden><span><i class="ok"></i>odczytane</span><span><i class="bad"></i>nieodczytane</span><span><i class="todo"></i>czeka</span></div>
+          <progress id="copyBar" max="100" value="0" aria-label="Postęp kopii"></progress>
+          <div id="copyStats" class="note" aria-live="polite"></div>
+          <div class="row"><button type="button" id="copyCancel">Zatrzymaj</button></div>
+        </div>
+        <div id="copyOut" aria-live="polite"></div>
+      </section>
+      <div class="cards"><button type="button" class="card" id="btnImageReader"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v11H3zM3 6v14"/></svg><span><b>Otwórz obraz RAW…</b><small>Zajrzyj do zapisanego obrazu bez zmieniania go.</small><em hidden></em></span></button><button type="button" class="card" id="btnVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM14 8h6v11H9v-4"/></svg><span><b>RAW → VHD…</b><small>Zamień obraz dysku na wirtualny dysk, który otworzy Windows.</small><em hidden></em></span></button><button type="button" class="card" id="btnPimgVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM9 5v7M14 8h6v11H9v-4"/></svg><span><b>PIMG → VHD…</b><small>Zamień obraz partycji na wirtualny dysk danych.</small><em hidden></em></span></button></div>
     </section>
     <section class="page" data-page-body="convert" hidden>
       <h2>Konwersja</h2><p class="lead">Zmień rodzaj tablicy partycji. Pliki zostają na miejscu, ale najpierw zrób kopię.</p>
@@ -73,30 +100,6 @@
     <progress id="scanProgress" max="100" value="0" aria-label="Postęp testu odczytu"></progress>
     <div id="scanStats" class="note" aria-live="polite"></div><div id="scanResult" aria-live="polite"></div>
     <div class="row"><button id="scanClose">Zamknij</button><button id="scanCancel" hidden>Zatrzymaj</button><button id="scanStart" class="dark">Rozpocznij test</button></div>
-  </dialog>
-  <dialog id="imageDialog">
-    <h3 id="imageTitle"></h3>
-    <p id="imageSize"></p>
-    <p>Obraz jest kopią wszystkich sektorów, także wolnej przestrzeni. Wybierz nowy plik na innym dysku NTFS. Źródło musi być offline lub tylko do odczytu; aktywny dysk systemowy jest wykluczony.</p>
-    <p class="note">Plik obrazu może zawierać prywatne lub usunięte dane. Raport zawiera identyfikatory źródła. Nie udostępniaj ich bez potrzeby.</p>
-    <progress id="imageProgress" max="100" value="0" aria-label="Postęp tworzenia obrazu"></progress>
-    <div id="imageStats" class="note" aria-live="polite"></div><div id="imageResult" aria-live="polite"></div>
-    <div class="row"><button id="imageClose">Zamknij</button><button id="imageCancel" hidden>Zatrzymaj</button><button id="imageStart" class="dark">Wybierz plik i utwórz obraz</button></div>
-  </dialog>
-  <dialog id="partitionImageDialog">
-    <h3>Obrazy wybranych partycji</h3>
-    <p id="partitionImageTitle"></p>
-    <p>Wybierz partycje. Każda kopia .pimg zawiera wyłącznie sektory partycji, bez tablicy całego dysku.</p>
-    <p class="note">Tylko wirtualne dyski GPT/MBR offline lub tylko do odczytu. Bez VSS, odszyfrowywania, przywracania ani gwarancji rozruchu.</p>
-    <p class="note">Plik obrazu może zawierać prywatne lub usunięte dane. Raport zawiera identyfikatory źródła. Nie udostępniaj ich bez potrzeby.</p>
-    <div class="partition-image-list"><table>
-      <thead><tr><th>Partycja</th><th>System plików</th><th>Rozmiar</th><th>Zajęte</th><th>Wolne</th><th>LBA</th></tr></thead>
-      <tbody id="partitionImageList"></tbody>
-    </table></div>
-    <p id="partitionImageSize" aria-live="polite"></p>
-    <progress id="partitionImageProgress" max="100" value="0" aria-label="Postęp tworzenia obrazu"></progress>
-    <div id="partitionImageStats" class="note" aria-live="polite"></div><div id="partitionImageResult" aria-live="polite"></div>
-    <div class="row"><button id="partitionImageClose">Zamknij</button><button id="partitionImageCancel" hidden>Zatrzymaj</button><button id="partitionImageStart" class="dark" disabled>Wybierz folder na innym NTFS</button></div>
   </dialog>
   <dialog id="readerDialog">
     <h3>Analiza obrazu RAW (tylko odczyt)</h3>
@@ -157,6 +160,7 @@
   </dialog>
   <script src="i18n.js"></script>
   <script src="resize-editor.js"></script>
+  <script src="copy.js"></script>
   <script src="app.js"></script>
 <script src="paker-ads.js" data-app="partition-tools" data-css="paker-ads.css" defer></script>
 </body>

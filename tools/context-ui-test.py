@@ -7,7 +7,7 @@ state=json.loads(subprocess.check_output(['node','-e',"const {present}=require('
 with sync_playwright() as p:
   browser=p.chromium.launch(executable_path=os.environ.get('PAKER_CHROMIUM') or None,args=['--no-sandbox'])
   page=browser.new_page(viewport={'width':1000,'height':650},locale='pl-PL')
-  page.add_init_script('window.initial='+json.dumps(state)+'; window.calls=[]; window.paker={listDisks:async()=>window.initial,queueAdd:async op=>{calls.push(op);return {...window.initial,ops:[{text:"Test",destructive:false}]}},supportedSize:async x=>{calls.push(x);const d=initial.disks.find(d=>d.number===x.disk),p=d.segments.find(p=>p.number===x.partition),n=d.segments[d.segments.indexOf(p)+1];return {min:Math.ceil((p.volume.size-p.volume.free)/1048576)*1048576+100*1048576,max:p.size+(n?.free?n.size-20*1048576:0)}},checkConvert:async()=>true,checkTable:async x=>{calls.push(x);return {message:"Test bez zapisu"}},checkHealth:async x=>{calls.push(x);return {available:true,counters:{Temperature:"38",ReadErrorsUncorrected:"0",Wear:"7"}}},scanDisk:async x=>{calls.push(x);return {mode:x.mode,status:"completed",readBytes:33554432,plannedBytes:33554432,elapsedMs:1000}},cancelScan:async()=>null,browseVolume:async x=>{calls.push(x);return true},imageDisk:async x=>{calls.push(x);return {status:"completed",phase:"verify",size:x.size,copied:x.size,verified:x.size,file:"test.img",sha256:"abc123",manifest:"test.img.sha256.json",warnings:[]}},cancelImage:async()=>null,onImageProgress:()=>{},inspectImage:async x=>{calls.push(x);return {status:"completed",file:"sample.img",size:4194304,sector:512,sectorSource:"report",hashStatus:"match",sha256:"abc123",expectedHash:"abc123",layout:{style:"MBR",parts:[{type:"0x07",offset:32768,size:1048576,lba:64}]},hex:"000000000000  TEST"}},cancelInspect:async()=>null,closeInspect:async()=>null,onVerifyProgress:()=>{},convertVhd:async()=>{calls.push("vhd");return {status:"completed",phase:"verify",size:4194304,copied:4194304,verified:4194304,file:"restored.vhd",payloadSha256:"raw123",sha256:"vhd123",manifest:"restored.vhd.sha256.json",warnings:[]}},cancelVhd:async()=>null,onVhdProgress:()=>{},inspectRestorePlan:async x=>{calls.push(x);return {status:"blocked",writeEnabled:false,reasons:["ONLINE","NOT_RAW","SIZE"],disk:{number:x.disk,model:"Test dysk",size:x.size,sector:512,style:"MBR"},source:{file:"sample.img",size:4194304,hashStatus:"not-checked"},native:{number:x.disk,size:x.size,sector:512}}},cancelRestorePlan:async()=>null,onRestorePlanProgress:()=>{},imageHex:async x=>{calls.push(x);return {hex:"000000008000  TEST"}},onScanProgress:()=>{},onProgress:()=>{},saveReport:async()=>null,queueUndo:async()=>window.initial,queueClear:async()=>window.initial};')
+  page.add_init_script('window.initial='+json.dumps(state)+'; window.calls=[]; window.paker={listDisks:async()=>window.initial,queueAdd:async op=>{calls.push(op);return {...window.initial,ops:[{text:"Test",destructive:false}]}},supportedSize:async x=>{calls.push(x);const d=initial.disks.find(d=>d.number===x.disk),p=d.segments.find(p=>p.number===x.partition),n=d.segments[d.segments.indexOf(p)+1];return {min:Math.ceil((p.volume.size-p.volume.free)/1048576)*1048576+100*1048576,max:p.size+(n?.free?n.size-20*1048576:0)}},checkConvert:async()=>true,checkTable:async x=>{calls.push(x);return {message:"Test bez zapisu"}},checkHealth:async x=>{calls.push(x);return {available:true,counters:{Temperature:"38",ReadErrorsUncorrected:"0",Wear:"7"}}},scanDisk:async x=>{calls.push(x);return {mode:x.mode,status:"completed",readBytes:33554432,plannedBytes:33554432,elapsedMs:1000}},cancelScan:async()=>null,browseVolume:async x=>{calls.push(x);return true},cancelImage:async()=>{window.endCopy&&window.endCopy()},onCopyProgress:cb=>{window.copyTick=cb},copyShow:async()=>null,copyResume:async o=>{calls.push(o);return {status:"completed",mode:"rescue",results:[{status:"completed",bad:4096,file:"K.img"}]}},copyStart:async x=>{calls.push(x);if(x.job.mode==="rescue"){copyTick({status:"running",phase:"rest",index:1,total:1,size:104857600,copied:52428800,bad:1048576,left:51380224,map:"1".repeat(300)+"2"+"0".repeat(299)});await new Promise(r=>window.endCopy=r);return {status:"cancelled",mode:"rescue",results:[{status:"cancelled",file:"K.img",bad:1048576}]}}return {status:"completed",mode:"normal",results:[{status:"completed",file:"K.img",sha256:"a"}],warnings:[]}},inspectImage:async x=>{calls.push(x);return {status:"completed",file:"sample.img",size:4194304,sector:512,sectorSource:"report",hashStatus:"match",sha256:"abc123",expectedHash:"abc123",layout:{style:"MBR",parts:[{type:"0x07",offset:32768,size:1048576,lba:64}]},hex:"000000000000  TEST"}},cancelInspect:async()=>null,closeInspect:async()=>null,onVerifyProgress:()=>{},convertVhd:async()=>{calls.push("vhd");return {status:"completed",phase:"verify",size:4194304,copied:4194304,verified:4194304,file:"restored.vhd",payloadSha256:"raw123",sha256:"vhd123",manifest:"restored.vhd.sha256.json",warnings:[]}},cancelVhd:async()=>null,onVhdProgress:()=>{},inspectRestorePlan:async x=>{calls.push(x);return {status:"blocked",writeEnabled:false,reasons:["ONLINE","NOT_RAW","SIZE"],disk:{number:x.disk,model:"Test dysk",size:x.size,sector:512,style:"MBR"},source:{file:"sample.img",size:4194304,hashStatus:"not-checked"},native:{number:x.disk,size:x.size,sector:512}}},cancelRestorePlan:async()=>null,onRestorePlanProgress:()=>{},imageHex:async x=>{calls.push(x);return {hex:"000000008000  TEST"}},onScanProgress:()=>{},onProgress:()=>{},saveReport:async()=>null,queueUndo:async()=>window.initial,queueClear:async()=>window.initial};')
   errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
   page.goto(pathlib.Path('desktop/renderer/index.html').resolve().as_uri())
   page.locator('.seg').first.wait_for()
@@ -65,23 +65,28 @@ with sync_playwright() as p:
   page.locator('.seg[data-d="1"][data-s="0"]').click(button='right');menu.locator('[data-act="browse"]').click();assert page.evaluate('calls.at(-1).letter')==state['disks'][1]['segments'][0]['letter']
   page.locator('.seg[data-d="1"][data-s="0"]').focus();page.keyboard.press('Shift+F10');assert menu.is_visible();page.keyboard.press('ArrowDown');page.keyboard.press('Escape');assert not menu.is_visible()
   page.evaluate("document.documentElement.dataset.theme='dark'");page.locator('.seg[data-d="1"][data-s="0"]').click(button='right');assert menu.is_visible(); assert page.evaluate("document.querySelector('#contextMenu').getBoundingClientRect().right <= innerWidth");
-  page.keyboard.press('Escape');page.locator('.info[data-d="0"]').click(button='right');assert menu.locator('[data-act="image"]').is_disabled();page.keyboard.press('Escape')
-  page.locator('.info[data-d="1"]').click(button='right');assert menu.locator('[data-act="image"]').is_disabled();page.keyboard.press('Escape')
-  page.evaluate('initial.disks[1].readOnly=true');page.locator('#btnRefresh').click();page.locator('.info[data-d="1"]').wait_for();page.locator('.info[data-d="1"]').click(button='right');menu.locator('[data-act="image"]').click();assert page.locator('#imageDialog').is_visible();page.locator('#imageStart').click();expect(page.locator('#imageResult')).to_contain_text('Obraz zapisany i zweryfikowany.');expect(page.locator('#imageResult')).to_contain_text('abc123');page.locator('#imageClose').click()
-  # Virtual read-only source only; picker supports multiple explicit ranges and preselection.
-  page.locator('.info[data-d="1"]').click(button='right');assert menu.locator('[data-act="partimage"]').is_disabled();page.keyboard.press('Escape')
-  page.evaluate("""() => {const d=initial.disks[1],p=d.segments[0];d.bus='File Backed Virtual';d.segments=[{...p,size:1048576},{...p,number:2,offset:p.offset+1048576,size:2097152,letter:'F'}];window.paker.imagePartitions=async x=>{calls.push(x);return {status:'completed',size:3145728,copied:3145728,verified:3145728,folder:'test-folder',results:[{partition:1,file:'part-1.pimg',sha256:'partition123',manifest:'part-1.pimg.sha256.json'},{partition:2,file:'part-2.pimg',manifest:'part-2.pimg.sha256.json'}],pending:[]}};}""")
-  page.locator('#btnRefresh').click();page.locator('.info[data-d="1"]').wait_for();page.locator('.info[data-d="1"]').click(button='right');menu.locator('[data-act="partimage"]').click()
-  assert page.locator('#partitionImageDialog').is_visible();start=page.locator('#partitionImageStart');assert start.is_disabled()
-  boxes=page.locator('#partitionImageList input');assert boxes.count()==2;boxes.nth(0).check();boxes.nth(1).check();assert start.is_enabled()
-  expect(page.locator('#partitionImageSize')).to_contain_text('3,00 MB');start.click()
-  expect(page.locator('#partitionImageResult')).to_contain_text('Wszystkie wybrane obrazy zapisane i zweryfikowane.');expect(page.locator('#partitionImageResult')).to_contain_text('partition123')
-  assert page.evaluate('calls.at(-1).selection.map(p=>p.number)')==[1,2]
-  assert page.evaluate('calls.at(-1).target.sector')==512
-  page.locator('#partitionImageClose').click()
-  page.locator('.seg[data-d="1"][data-s="1"]').click(button='right');menu.locator('[data-act="partimage"]').click()
-  assert boxes.nth(1).is_checked() and not boxes.nth(0).is_checked();page.locator('#partitionImageClose').click()
-  assert page.locator('#actions [data-act="partimage"]').is_enabled()
+  # Kopia dysku i partycji: mapa, zaznaczanie, tryb ratunkowy, wynik i błąd odczytu.
+  page.locator('.info[data-d="0"]').click(button='right');menu.locator('[data-act="image"]').click();expect(page.locator('#copy')).to_be_visible()
+  boxes=page.locator('#copyMap input');assert boxes.count()==5 and page.locator('#copyAll').is_checked()
+  expect(page.locator('#copySum')).to_contain_text('476,94 GB');page.locator('#copyStart').click();expect(page.locator('#copyOut')).to_contain_text('Kopia gotowa i sprawdzona.')
+  assert page.evaluate('calls.at(-1).job.scope')=='disk' and page.evaluate('calls.at(-1).job.mode')=='normal' and page.evaluate('calls.at(-1).job.shadow') is True
+  boxes.nth(4).click();assert not page.locator('#copyAll').is_checked() and [boxes.nth(i).is_checked() for i in range(5)]==[False]*4+[True]
+  boxes.nth(0).click();page.locator('#copyStart').click();expect(page.locator('#copyOut')).to_contain_text('Kopia gotowa')
+  assert page.evaluate('calls.at(-1).job.selection.map(p=>p.number)')==[1,5]
+  boxes.nth(0).click();boxes.nth(4).click();assert page.locator('#copyStart').is_disabled()
+  page.locator('#copyAll').check();page.locator('[name="copyMode"][value="rescue"]').check();assert page.locator('#copyRescue').is_visible() and page.locator('#copyNormal').is_hidden()
+  page.locator('#rBack').select_option('1');page.locator('#rSkip').select_option('64');page.locator('#copyStart').click()
+  expect(page.locator('#copyCells')).to_be_visible();expect(page.locator('#copyStats')).to_contain_text('nieodczytane: 1,00 MB');expect(page.locator('#copyStats')).to_contain_text('Wracam do pominiętych miejsc')
+  assert boxes.nth(0).is_disabled() and page.locator('#rBack').is_disabled()
+  if os.environ.get('PAKER_SHOTS'): page.screenshot(path=f"{os.environ['PAKER_SHOTS']}/kopia-ratunek.png")
+  page.locator('#copyCancel').click();expect(page.locator('#copyOut')).to_contain_text('Wznów przerwaną kopię');assert page.locator('#copyRun').is_hidden()
+  assert page.evaluate('calls.at(-1).job.options')=={'back':True,'skip':64,'slow':5,'retries':1,'mark':False,'refine':True}
+  page.locator('#copyResume').click();expect(page.locator('#copyOut')).to_contain_text('Nie udało się odczytać: 4 KB.')
+  page.locator('[name="copyMode"][value="normal"]').check();page.evaluate("()=>{window.paker.copyStart=async()=>({status:'failed',mode:'normal',error:'EIO',readError:true,results:[{status:'failed',partial:'x.partial'}]})}")
+  page.locator('#copyStart').click();page.locator('#copyOut button',has_text='Przejdź do ratowania').click();assert page.locator('#copyRescue').is_visible()
+  go('partitions');page.locator('.seg[data-d="1"][data-s="0"]').click(button='right');menu.locator('[data-act="partimage"]').click()
+  assert boxes.count()==1 and boxes.nth(0).is_checked() and not page.locator('#copyAll').is_checked()
+
   go('images')
   page.locator('#btnImageReader').click();assert page.locator('#readerDialog').is_visible();page.locator('#readerStart').click();expect(page.locator('#readerStatus')).to_have_text('SHA-256 zgodna z raportem.');expect(page.locator('#readerTable')).to_contain_text('0x07');assert page.evaluate('calls.at(-1).sectorChoice')=='auto';assert page.evaluate('calls.at(-1).verify') is True
   page.locator('#readerHexDetails summary').click();page.locator('#readerOffset').fill('32768');page.locator('#readerHexRead').click();expect(page.locator('#readerHex')).to_contain_text('000000008000');assert page.evaluate('calls.at(-1)')==32768
@@ -111,16 +116,16 @@ with sync_playwright() as p:
   free_part='.seg[data-d="0"][data-s="5"]'
   disk_mbr='.info[data-d="1"]';disk_raw='.info[data-d="2"]';disk_vhd='.info[data-d="3"]'
   partition_ops=['resize','label','letter','format','delete']
-  disk_ops=['health','surface','convert','tablecheck','partimage','image','restoreplan','report','details']
+  disk_ops=['health','surface','convert','tablecheck','image','restoreplan','report','details']
   cases=[
     (data_part,partition_ops+['browse','sizecheck','partimage','details']),
     (efi_part,partition_ops+['partimage','details']),
     (free_part,['create','details']),
     (disk_mbr,disk_ops),
-    (disk_raw,['health','surface','init','partimage','image','restoreplan','report','details']),
+    (disk_raw,['health','surface','init','image','restoreplan','report','details']),
     (disk_vhd,disk_ops)
   ]
-  labels={'resize':'Zmień rozmiar','label':'Zmień etykietę','letter':'Litera dysku','format':'Formatuj','delete':'Usuń','browse':'Otwórz w Eksploratorze','sizecheck':'Sprawdź, ile da się zmniejszyć','partimage':'Obrazy wybranych partycji','create':'Utwórz partycję','health':'Diagnostyka SMART / NVMe (Windows)','surface':'Test odczytu powierzchni','convert':'Konwertuj dysk na GPT','tablecheck':'Sprawdź tablicę partycji','image':'Utwórz obraz dysku (SHA-256)','restoreplan':'Sprawdź plan przywracania RAW','report':'Zapisz raport','details':'Szczegóły','init':'Zainicjuj dysk'}
+  labels={'resize':'Zmień rozmiar','label':'Zmień etykietę','letter':'Litera dysku','format':'Formatuj','delete':'Usuń','browse':'Otwórz w Eksploratorze','sizecheck':'Sprawdź, ile da się zmniejszyć','partimage':'Kopia tej partycji','create':'Utwórz partycję','health':'Diagnostyka SMART / NVMe (Windows)','surface':'Test odczytu powierzchni','convert':'Konwertuj dysk na GPT','tablecheck':'Sprawdź tablicę partycji','image':'Kopia dysku lub partycji','restoreplan':'Sprawdź plan przywracania RAW','report':'Zapisz raport','details':'Szczegóły','init':'Zainicjuj dysk'}
   def show_menu(selector):
     target=page.locator(selector);target.scroll_into_view_if_needed()
     target.click(button='right');expect(menu).to_be_visible()
@@ -192,11 +197,12 @@ with sync_playwright() as p:
       ('delete',data_part,'#opd','#opCancel'),('create',free_part,'#opd','#opCancel'),
       ('convert',disk_mbr,'#opd','#opCancel'),('init',disk_raw,'#opd','#opCancel'),
       ('tablecheck',disk_mbr,'#checkDialog','#checkClose'),('health',disk_mbr,'#healthDialog','#healthClose'),
-      ('surface',disk_mbr,'#scanDialog','#scanClose'),('image',disk_vhd,'#imageDialog','#imageClose'),
-      ('partimage',disk_vhd,'#partitionImageDialog','#partitionImageClose'),
+      ('surface',disk_mbr,'#scanDialog','#scanClose'),
       ('restoreplan',disk_mbr,'#restorePlanDialog','#restorePlanClose')]:
       click_icon(selector,action);expect(page.locator(dialog)).to_be_visible()
       page.locator(close).click();expect(page.locator(dialog)).to_be_hidden()
+    for action,selector in [('image',disk_vhd),('partimage',data_part)]:
+      click_icon(selector,action);expect(page.locator('#copy')).to_be_visible();go('partitions')
     click_icon(data_part,'browse');assert page.evaluate('calls.at(-1).letter')=='D'
     click_icon(data_part,'sizecheck');expect(page.locator('#sizeOut')).to_contain_text('Najmniejszy rozmiar:')
     click_icon(disk_mbr,'report');assert page.evaluate('calls.at(-1)')=='report'
@@ -224,7 +230,7 @@ with sync_playwright() as p:
   assert page.locator('.card[data-act="convert"] em').inner_text()=='Dysk jest pusty. Najpierw go zainicjuj.'
   page.locator('.card[data-act="init"]').click();expect(page.locator('#opd')).to_be_visible();page.locator('#opCancel').click()
   go('partitions');page.locator(data_part).click()
-  assert page.locator('#side').is_visible() and page.locator('#actions > [data-act]').evaluate_all("b=>b.map(x=>x.dataset.act)")==['resize','label','letter','format','delete','browse']
+  assert page.locator('#side').is_visible() and page.locator('#actions > [data-act]').evaluate_all("b=>b.map(x=>x.dataset.act)")==['resize','label','letter','format','delete','browse','partimage']
   page.locator('#actions > [data-act="format"]').click();expect(page.locator('#opTitle')).to_contain_text('Formatuj');page.locator('#opCancel').click()
   page.locator('#actions summary').click();page.locator('#actions [data-act="sizecheck"]').click();expect(page.locator('#sizeOut')).to_contain_text('Najmniejszy rozmiar:')
   for size in [(820,560),(1000,650),(1500,900)]:
