@@ -76,7 +76,7 @@
     }
     const copyLock = diagLock || (![512,4096].includes(d.sector) ? 'Nieobsługiwana geometria dysku.' : null);
     diskActions.push(item('image','Kopia dysku lub partycji',copyLock));
-    diskActions.push(item('restoreplan','Sprawdź plan przywracania RAW',diagLock || (d.boot||d.system||d.segments.some(p=>p.boot||p.system) ? 'Dysk systemowy jest chroniony.' : null)));
+    diskActions.push(item('restoreplan','Przywróć kopię na ten dysk',diagLock || (d.boot||d.system||d.segments.some(p=>p.boot||p.system) ? 'Dysk systemowy jest chroniony.' : null)));
     if (kind === 'disk') return diskActions;
     const partitionActions = [];
     if (d.style === 'RAW') return diskActions;
@@ -332,7 +332,7 @@
       else if (allowed.id === 'surface') openScan();
       else if (allowed.id === 'image') openCopy('disk');
       else if (allowed.id === 'partimage') openCopy('partitions');
-      else if (allowed.id === 'restoreplan') openRestorePlan();
+      else if (allowed.id === 'restoreplan') restore.open(data.disks[disk].number);
       else if (allowed.id === 'browse') await browseVolume();
       else openOp(allowed.id);
       return;
@@ -469,23 +469,8 @@
   };
   $('#vhdCancel').onclick=async()=>{$('#vhdCancel').disabled=true;try{await window.paker.cancelVhd();}catch(e){$('#vhdResult').textContent=clean(e);}};
   $('#vhdClose').onclick=()=>$('#vhdDialog').close();$('#vhdDialog').addEventListener('cancel',e=>{if(vhdRunning)e.preventDefault();});
-  let planTarget=null,planRunning=false;
-  const PLAN_REASONS={SYSTEM:'Dysk systemowy jest chroniony.',ONLINE:'Dysk docelowy nie jest offline.',READONLY:'Dysk docelowy jest tylko do odczytu.',NOT_RAW:'Dysk docelowy nie jest RAW bez partycji.',GEOMETRY:'Nieobsługiwana geometria dysku.',SIZE:'Rozmiar obrazu i dysku jest różny.',SECTOR:'Rozmiar sektora obrazu i dysku nie jest zgodny z raportem.',HASH_MISMATCH:'NIEZGODNA suma SHA-256 – nie przywracaj tego obrazu.',HASH_UNVERIFIED:'Nie potwierdzono sumy SHA-256 obrazu.',TABLE:'Nie potwierdzono podstawowej tablicy partycji obrazu.',NO_IMAGE:'Nie sprawdzono obrazu.',NATIVE_UNAVAILABLE:'Brak potwierdzenia z uchwytu urządzenia.',NATIVE_MISMATCH:'Uchwyt urządzenia nie zgadza się z informacjami Windows.',IDENTITY:'Nie potwierdzono tożsamości sprzętowej (numer seryjny i GUID urządzenia).'};
-  function openRestorePlan(){const d=data.disks[disk];planTarget=diagnosticTarget(d);$('#restorePlanTitle').textContent=`Dysk ${d.number}: ${d.model}`;$('#restorePlanProgress').value=0;$('#restorePlanStatus').textContent='';$('#restorePlanStatus').removeAttribute('data-state');$('#restorePlanInfo').textContent='';$('#restorePlanReasons').textContent='';$('#restorePlanDialog').showModal();}
-  window.paker.onRestorePlanProgress(p=>{if(!planRunning||!p.size)return;const percent=p.readBytes/p.size*100;$('#restorePlanProgress').value=percent;$('#restorePlanStatus').textContent=`Weryfikacja SHA-256: ${fb(p.readBytes)} / ${fb(p.size)} (${percent.toFixed(1)}%)`;});
-  $('#restorePlanStart').onclick=async()=>{
-    if(planRunning||!planTarget)return;planRunning=true;$('#restorePlanStart').disabled=true;$('#restorePlanClose').disabled=true;$('#restorePlanCancel').hidden=false;$('#restorePlanCancel').disabled=false;$('#restorePlanProgress').value=0;$('#restorePlanStatus').removeAttribute('data-state');$('#restorePlanStatus').textContent='Wybierz obraz .img';$('#restorePlanInfo').textContent='';$('#restorePlanReasons').textContent='';
-    try{const r=await window.paker.inspectRestorePlan(planTarget);
-      if(r.status==='cancelled'||r.status==='no-file'){$('#restorePlanStatus').textContent=r.status==='cancelled'?'Weryfikacja przerwana.':'Anulowano wybór pliku.';return;}
-      $('#restorePlanStatus').dataset.state=r.status;$('#restorePlanStatus').textContent=r.status==='checked'?'Kontrole wstępne zaliczone. Zapis nie jest dostępny.':'Plan zablokowany. Zapis nie jest dostępny.';
-      if(r.source?.sha256)$('#restorePlanProgress').value=100;
-      $('#restorePlanInfo').innerHTML=kv([['Dysk docelowy',`${r.disk.number}: ${r.disk.model}`],['Numer seryjny',r.disk.serial||'—'],['Pojemność dysku',fb(r.disk.size)],['Sektor logiczny',r.disk.sector+' B'],['Tablica partycji',r.disk.style],['Plik',r.source?.file],['Rozmiar obrazu',r.source?fb(r.source.size):null],['SHA-256',r.source?.sha256],['Uchwyt urządzenia',r.native?`${r.native.number} / ${fb(r.native.size)} / ${r.native.sector} B`:null],['GUID urządzenia',r.native?.deviceGuid||'—']]);
-      for(const reason of r.reasons||[]){const li=document.createElement('li');li.textContent=PLAN_REASONS[reason]||reason;$('#restorePlanReasons').append(li);}if(r.probeError){const li=document.createElement('li');li.textContent=r.probeError;$('#restorePlanReasons').append(li);}
-    }catch(e){$('#restorePlanStatus').textContent=clean(e);$('#restorePlanStatus').dataset.state='blocked';}
-    finally{planRunning=false;$('#restorePlanStart').disabled=false;$('#restorePlanClose').disabled=false;$('#restorePlanCancel').hidden=true;}
-  };
-  $('#restorePlanCancel').onclick=async()=>{$('#restorePlanCancel').disabled=true;try{await window.paker.cancelRestorePlan();}catch(e){$('#restorePlanStatus').textContent=clean(e);}};
-  $('#restorePlanClose').onclick=()=>$('#restorePlanDialog').close();$('#restorePlanDialog').addEventListener('cancel',e=>{if(planRunning)e.preventDefault();});
+  const restore = window.PakerRestore.mount({ getData: () => data, fb, esc, clean, reload: () => load() });
+  $('#btnRestoreCopy').onclick = () => { if (data && !loading && !adding && !data.ops.length) restore.open(null); };
   async function checkTable() {
     const d = data.disks[disk];
     $('#checkClose').disabled = true;

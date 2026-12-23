@@ -69,7 +69,7 @@
         </div>
         <div id="copyOut" aria-live="polite"></div>
       </section>
-      <div class="cards"><button type="button" class="card" id="btnImageReader"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v11H3zM3 6v14"/></svg><span><b>Otwórz obraz RAW…</b><small>Zajrzyj do zapisanego obrazu bez zmieniania go.</small><em hidden></em></span></button><button type="button" class="card" id="btnVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM14 8h6v11H9v-4"/></svg><span><b>RAW → VHD…</b><small>Zamień obraz dysku na wirtualny dysk, który otworzy Windows.</small><em hidden></em></span></button><button type="button" class="card" id="btnPimgVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM9 5v7M14 8h6v11H9v-4"/></svg><span><b>PIMG → VHD…</b><small>Zamień obraz partycji na wirtualny dysk danych.</small><em hidden></em></span></button></div>
+      <div class="cards"><button type="button" class="card" id="btnRestoreCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h18v7H3zM6 17.5h2M12 3v8m-3-3 3 3 3-3"/></svg><span><b>Przywróć kopię na dysk…</b><small>Wgraj zapisany dysk albo partycję z powrotem, także na większy lub inny dysk.</small></span></button><button type="button" class="card" id="btnImageReader"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v11H3zM3 6v14"/></svg><span><b>Otwórz obraz RAW…</b><small>Zajrzyj do zapisanego obrazu bez zmieniania go.</small><em hidden></em></span></button><button type="button" class="card" id="btnVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM14 8h6v11H9v-4"/></svg><span><b>RAW → VHD…</b><small>Zamień obraz dysku na wirtualny dysk, który otworzy Windows.</small><em hidden></em></span></button><button type="button" class="card" id="btnPimgVhd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v7H4zM9 5v7M14 8h6v11H9v-4"/></svg><span><b>PIMG → VHD…</b><small>Zamień obraz partycji na wirtualny dysk danych.</small><em hidden></em></span></button></div>
     </section>
     <section class="page" data-page-body="convert" hidden>
       <h2>Konwersja</h2><p class="lead">Zmień rodzaj tablicy partycji. Pliki zostają na miejscu, ale najpierw zrób kopię.</p>
@@ -84,7 +84,7 @@
     <section class="page" data-page-body="repair" hidden>
       <h2>Naprawa</h2><p class="lead">Wróć do wcześniejszego stanu po nieudanej zmianie.</p>
       <label class="target">Wybrany dysk: <select data-disk data-notr></select></label>
-      <div class="cards"><button type="button" class="card" id="btnRestore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 3v5.500h5.500"/></svg><span><b>Przywróć tablicę…</b><small>Odtwórz spis partycji z kopii zapisanej przed konwersją.</small><em hidden></em></span></button><button type="button" class="card" data-act="restoreplan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8V2H8zM8 4H5v17h14V4h-3M8 13l3 3 5-6"/></svg><span><b>Sprawdź plan przywracania RAW</b><small>Sprawdza, czy obraz pasuje do wybranego dysku. Niczego nie zapisuje.</small><em hidden></em></span></button></div>
+      <div class="cards"><button type="button" class="card" id="btnRestore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 3v5.500h5.500"/></svg><span><b>Przywróć tablicę…</b><small>Odtwórz spis partycji z kopii zapisanej przed konwersją.</small><em hidden></em></span></button></div>
     </section>
   </main>
   <aside id="side" aria-label="Operacje na zaznaczonej partycji" hidden><div id="sideHead"></div><div id="actions"></div></aside>
@@ -129,13 +129,18 @@
     <div id="vhdStats" class="note" aria-live="polite"></div><div id="vhdResult" aria-live="polite"></div>
     <div class="row"><button id="vhdClose">Zamknij</button><button id="vhdCancel" hidden>Zatrzymaj</button><button id="vhdStart" class="dark">Wybierz RAW i utwórz VHD</button></div>
   </dialog>
-  <dialog id="restorePlanDialog">
-    <h3 id="restorePlanTitle">Sprawdź plan przywracania RAW</h3>
-    <p>Potwierdź zgodność obrazu i dysku docelowego. Program sprawdzi pojemność, geometrię, stan offline, tablicę partycji, tożsamość urządzenia oraz raport SHA-256.</p>
-    <p class="hint">Tylko odczyt. Ta wersja nie zapisuje obrazu na dysku fizycznym. Dysk RAW może nadal zawierać dane; nie czyść go na potrzeby testu.</p>
-    <progress id="restorePlanProgress" max="100" value="0" aria-label="Weryfikacja SHA-256"></progress>
-    <div id="restorePlanStatus" aria-live="polite"></div><div id="restorePlanInfo"></div><ul id="restorePlanReasons"></ul>
-    <div class="row"><button id="restorePlanClose">Zamknij</button><button id="restorePlanCancel" hidden>Zatrzymaj</button><button id="restorePlanStart" class="dark">Wybierz obraz i sprawdź</button></div>
+  <dialog id="restoreDialog">
+    <h3>Przywróć kopię na dysk</h3>
+    <p class="note">Najpierw sprawdzę całą kopię. Dopiero potem zapiszę ją na wybranym miejscu i odczytam jeszcze raz.</p>
+    <button type="button" id="rsPick">Wybierz plik kopii…</button>
+    <div id="rsInfo"></div><div id="rsNotes"></div>
+    <label id="rsWhere" hidden>Przywróć na: <select id="rsTarget" data-notr></select></label>
+    <p id="rsNone" class="err" hidden>Żaden podłączony dysk nie pasuje do tej kopii.</p>
+    <div id="rsDanger" class="hint danger-box" hidden><b id="rsWhat"></b></div>
+    <label id="rsAsk" hidden>Aby potwierdzić, wpisz TAK: <input id="rsConfirm" size="8" autocomplete="off"></label>
+    <div id="rsRun" hidden><progress id="rsBar" max="100" value="0" aria-label="Postęp przywracania"></progress><div id="rsStats" class="note" aria-live="polite"></div></div>
+    <div id="rsOut" aria-live="polite"></div>
+    <div class="row"><button type="button" id="rsClose">Zamknij</button><button type="button" id="rsCancel" hidden>Zatrzymaj</button><button type="button" id="rsStart" class="dark" disabled>Przywróć</button></div>
   </dialog>
   <dialog id="opd">
     <h3 id="opTitle"></h3><div id="opBody"></div><div id="opErr" class="err"></div>
@@ -161,6 +166,7 @@
   <script src="i18n.js"></script>
   <script src="resize-editor.js"></script>
   <script src="copy.js"></script>
+  <script src="restore.js"></script>
   <script src="app.js"></script>
 <script src="paker-ads.js" data-app="partition-tools" data-css="paker-ads.css" defer></script>
 </body>

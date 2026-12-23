@@ -13,7 +13,7 @@ const partitionVhd = require('./lib/partition-vhd');
 
 const journalPath = () => path.join(app.getPath('userData'), 'operations.jsonl');
 const queue = createQueue({ read: disks.listDisks, execute: disks.execute, journal: createJournal(journalPath) });
-let restoring = false, inspecting = false, scanController = null, imageController = null, readerController = null, selectedImage = null, vhdController = null, planController = null;
+let restoring = false, inspecting = false, scanController = null, imageController = null, readerController = null, selectedImage = null, vhdController = null;
 function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywracanie lub diagnostyka dysku.'); }
 function diagnosticGuard() { noRestore(); if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.'); }
 
@@ -121,16 +121,20 @@ ipcMain.handle('image:vhd',async(_e,scope='disk')=>{
   }finally{vhdController=null;inspecting=false;}
 });
 ipcMain.handle('vhd:cancel',()=>{vhdController?.abort();});
-ipcMain.handle('disk:restore-plan',async(_e,target)=>{
-  diagnosticGuard();inspecting=true;planController=new AbortController();
-  try{
-    const pick=await dialog.showOpenDialog(win,{title:'Wybierz obraz RAW do sprawdzenia planu',properties:['openFile'],filters:[{name:'Obraz sektorowy',extensions:['img']}]});
-    if(pick.canceled||!pick.filePaths[0])return {status:'no-file',writeEnabled:false};
-    return await disks.inspectRestorePlan(target,pick.filePaths[0],planController.signal,p=>{if(win&&!win.isDestroyed())win.webContents.send('restore-plan:progress',p);});
-  }finally{planController=null;inspecting=false;}
-});
-ipcMain.handle('restore-plan:cancel',()=>{planController?.abort();});
-
+let restoreInfo=null; // sprawdzony plik kopii; okno przekazuje tylko wybrany cel
+const restoreJob=disks.restoreJob(createJournal(journalPath));
+const restoreProgress=p=>{if(win&&!win.isDestroyed())win.webContents.send('restore:progress',p);};
+ipcMain.handle('restore:pick',()=>copyRun(async signal=>{
+  restoreInfo=null;const pick=await dialog.showOpenDialog(win,{title:'Wybierz kopię',properties:['openFile'],filters:[{name:'Kopie dysków i partycji',extensions:['img','pimg']}]});
+  if(pick.canceled||!pick.filePaths[0])return {status:'no-file'};
+  const r=await restoreJob.inspect(pick.filePaths[0],signal,restoreProgress);
+  if(r.status!=='ready')return r;restoreInfo=r.info;const {stat,parts,source,...info}=r.info;return {...r,info};
+}));
+ipcMain.handle('restore:start',(_e,target)=>copyRun(async signal=>{
+  if(!restoreInfo)throw Error('Najpierw wybierz plik kopii.');
+  if(!Number.isSafeInteger(target?.disk)||target.disk<0)throw Error('Nieprawidłowy dysk.');
+  const info=restoreInfo;restoreInfo=null;const r=await restoreJob.start(info,target,signal,restoreProgress);if(!r.writeAttempted)restoreInfo=info;return r;
+}));
 
 ipcMain.handle('volume:browse', async (_e,target) => {
   diagnosticGuard(); inspecting=true;

@@ -30,10 +30,32 @@ const payload=require('crypto').randomBytes(3*M);
   // wznowienie bez okna wyboru dysku, po numerze seryjnym
   r=await job.resume(res+'.map',null,signal());assert.strictEqual(r.status,'completed',JSON.stringify(r));assert.strictEqual(r.results[0].bad,0);
   await same(res,p.offset);i=await reader.inspectImage(res);assert.strictEqual(i.hashStatus,'match');
-  for(const f of [whole,res])fs.unlinkSync(f);
+  fs.unlinkSync(res);
+  // przywracanie na inne wirtualne dyski: większy, mniejszy (partycje się mieszczą) i jedna partycja
+  diskpart([`select vdisk file="${file}"`,'detach vdisk']);const pimg=fs.readdirSync(testDir).filter(x=>x.startsWith('Kopia partycji')).map(x=>path.join(testDir,x,'Partycja-'+p.number+'.pimg'))[0];
+  const entries=[],restore=disks.restoreJob(async e=>{entries.push(e.event);});
+  const cel=async(mb,cmds)=>{const f=path.join(testDir,`cel${mb}.vhd`);diskpart([`create vdisk file="${f}" maximum=${mb} type=expandable`,`select vdisk file="${f}"`,'attach vdisk',...cmds]);const x=(await disks.listDisks()).disks.find(y=>y.bus==='File Backed Virtual'&&y.size===mb*M);assert.ok(x);return {f,d:x,t:{disk:x.number,serial:x.serial,uniqueId:x.uniqueId,size:x.size}};};
+  const letterFor=(num,offset,l)=>ps(`$q=Get-Partition -DiskNumber ${num} | Where-Object Offset -eq ${offset}; if($q.DriveLetter -and [int][char]$q.DriveLetter){$q | Remove-PartitionAccessPath -AccessPath ($q.DriveLetter+':')}; $q | Set-Partition -NewDriveLetter ${l}`);
+  for(const mb of [911,647]){
+    const c=await cel(mb,['convert mbr','create partition primary size=300','format fs=ntfs quick label=STARA','assign letter=Q']);fs.writeFileSync('Q:\\stare.txt','x');
+    const x=await restore.inspect(whole,signal());assert.strictEqual(x.info.style,'GPT');assert.ok(x.targets.find(y=>y.disk===0||y.letters.includes('C')).reason);assert.strictEqual(x.targets.find(y=>y.disk===c.d.number).reason,null);
+    r=await restore.start(x.info,c.t,signal());assert.strictEqual(r.status,'completed',JSON.stringify(r));assert.deepStrictEqual(r.warnings,[]);
+    const now=(await disks.listDisks()).disks.find(y=>y.number===c.d.number);assert.strictEqual(now.style,'GPT');assert.ok(!now.offline&&!now.readOnly);
+    letterFor(c.d.number,p.offset,'Q');assert.ok(fs.readFileSync('Q:\\dane.bin').equals(payload),'dane po przywróceniu '+mb);
+    console.log(ps(`Repair-Volume -DriveLetter Q -Scan`));diskpart([`select vdisk file="${c.f}"`,'detach vdisk']);
+  }
+  {
+    const c=await cel(1201,['convert gpt','create partition primary size=300','format fs=ntfs quick label=SASIAD','assign letter=R','create partition primary size=700','format fs=ntfs quick label=STARA','assign letter=Q']);fs.writeFileSync('R:\\sasiad.bin',payload);
+    const q=c.d.partitions.find(y=>y.letter==='Q');const x=await restore.inspect(pimg,signal()),t=x.targets.find(y=>y.disk===c.d.number&&y.letter==='Q');assert.strictEqual(t.reason,null);assert.ok(x.targets.find(y=>y.letter==='R').reason);
+    r=await restore.start(x.info,{...c.t,offset:q.offset,partSize:q.size},signal());assert.strictEqual(r.status,'completed',JSON.stringify(r));console.log(r.warnings);
+    const now=(await disks.listDisks()).disks.find(y=>y.number===c.d.number),back=now.partitions.find(y=>y.offset===q.offset);assert.ok(back.volume.size>690*M,'rozszerzony system plików: '+back.volume.size);
+    if(back.letter!=='Q')letterFor(c.d.number,q.offset,'Q');assert.ok(fs.readFileSync('Q:\\dane.bin').equals(payload));assert.ok(fs.readFileSync('R:\\sasiad.bin').equals(payload),'sąsiednia partycja');console.log(ps(`Repair-Volume -DriveLetter Q -Scan`));
+    diskpart([`select vdisk file="${c.f}"`,'detach vdisk']);
+  }
+  assert.ok(entries.includes('restore-before-write')&&entries.includes('restore-verified'));fs.unlinkSync(whole);
 
   console.log('Kopia dysku i partycji: OK');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{
-  try{diskpart([`select vdisk file="${file}"`,'detach vdisk']);}catch{/* mógł nie powstać */}
+  for(const f of fs.readdirSync(testDir).filter(x=>x.endsWith('.vhd')))try{diskpart([`select vdisk file="${path.join(testDir,f)}"`,'detach vdisk']);}catch{/* już odłączony */}
   try{fs.rmSync(testDir,{recursive:true,force:true});}catch{/* sprząta system */}
 });

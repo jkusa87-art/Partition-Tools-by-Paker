@@ -220,6 +220,7 @@ async function imagePartitions(target,selection,folder,signal,progress){
 }
 let copier=null;
 const copyJob=()=>copier||(copier=require('./copy-job').create({listDisks,resolveTarget,imageDirectory,powershell,notes:require('node:path').join(process.env.PAKER_NOTES||require('node:os').tmpdir(),'paker-migawki.json')}));
+const restoreJob=journal=>require('./restore-job').create({listDisks,resolveTarget,imageDirectory,runScript,journal});
 async function convertToVhd(source,output,expected,signal,progress){
   const vhd=require('./fixed-vhd'),policy=require('./vhd-target');
   const dir=await imageDirectory(output,'vhd');const initial=await listDisks(),dest=policy.assertVhdDestination(initial,dir.letter,expected.size+vhd.FOOTER);
@@ -271,5 +272,5 @@ async function checkTable(target) {
   finally { file.close(); }
 }
 
-module.exports = { copyJob, listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, imagePartitions, convertToVhd, restorePartitionToVhd, nativeProbeDisk, inspectRestorePlan, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
+module.exports = { copyJob, restoreJob, listDisks, supportedSize, checkTable, checkHealth, scanDisk, imageDisk, imagePartitions, convertToVhd, restorePartitionToVhd, nativeProbeDisk, inspectRestorePlan, browseVolume, resolveTarget, execute, checkConvert, restoreBackup, enrich, WIN_SCRIPT };
 

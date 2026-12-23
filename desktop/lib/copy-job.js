@@ -171,7 +171,7 @@ function create(deps){
     const hash=await hashFile(file,info.range.size,signal,at=>progress({status:'running',phase:'verify',size:info.range.size,copied:r.copied,bad:r.bad,left:0,verified:at,map:map.cells(600)}));
     if(!hash)return {...r,status:'cancelled'};
     const unread=map.unread(),disk=info.scope==='disk';
-    const record={format:disk?'paker-raw-image-v1':'paker-raw-partition-v1',name:path.basename(file),size:info.range.size,sector:info.sector,sha256:hash,createdAt:new Date().toISOString(),source:info.metadata,verified:true,rescue:{unreadBytes:r.bad,unreadRanges:unread.length,unread:unread.slice(0,10000)}};
+    const record={format:disk?'paker-raw-image-v1':'paker-raw-partition-v1',name:path.basename(file),size:info.range.size,sector:info.sector,sha256:hash,createdAt:new Date().toISOString(),source:info.metadata,verified:true,rescue:{unreadBytes:r.bad,unreadRanges:unread.length,unread:unread.slice(0,300)}};
     const report=file+'.sha256.json';await fs.writeFile(report,JSON.stringify(record,null,2)+'\n');
     return {...r,sha256:hash,manifest:report,unreadRanges:unread.length};
   }
