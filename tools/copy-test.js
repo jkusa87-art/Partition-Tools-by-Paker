@@ -25,7 +25,7 @@ const payload=require('crypto').randomBytes(3*M);
   fs.closeSync(open);assert.strictEqual(shadows(),before,'migawki nie zostały usunięte');
   await assert.rejects(job.start(target,{scope:'disk',mode:'normal'},whole,signal()),/już istnieje/);
   const res=path.join(testDir,'ratunek.img'),stop=new AbortController();let first=null;
-  r=await job.start(target,{scope:'disk',mode:'rescue',options:{back:true,skip:16}},res,stop.signal,x=>{if(first===null)first=x.at;if(x.copied>200*M)stop.abort();});
+  r=await job.start(target,{scope:'disk',mode:'rescue',options:{back:true,skip:16}},res,stop.signal,x=>{if(first===null&&x.at>0)first=x.at;if(x.copied>200*M)stop.abort();});
   assert.strictEqual(r.status,'cancelled',JSON.stringify(r));assert.ok(first>d.size/2,'kopia od końca');assert.ok(r.results[0].left>0);
   // wznowienie bez okna wyboru dysku, po numerze seryjnym
   r=await job.resume(res+'.map',null,signal());assert.strictEqual(r.status,'completed',JSON.stringify(r));assert.strictEqual(r.results[0].bad,0);
