@@ -24,9 +24,9 @@ const payload=require('crypto').randomBytes(3*M);
   assert.strictEqual(r.status,'completed',JSON.stringify(r));await same(whole,p.offset);let i=await reader.inspectImage(whole);assert.strictEqual(i.hashStatus,'match');assert.strictEqual(i.layoutError,null);
   fs.closeSync(open);assert.strictEqual(shadows(),before,'migawki nie zostały usunięte');
   await assert.rejects(job.start(target,{scope:'disk',mode:'normal'},whole,signal()),/już istnieje/);
-  const res=path.join(testDir,'ratunek.img'),stop=new AbortController();let first=null;
-  r=await job.start(target,{scope:'disk',mode:'rescue',options:{back:true,skip:16}},res,stop.signal,x=>{if(first===null&&x.at>0)first=x.at;if(x.copied>200*M)stop.abort();});
-  assert.strictEqual(r.status,'cancelled',JSON.stringify(r));assert.ok(first>d.size/2,'kopia od końca');assert.ok(r.results[0].left>0);
+  const res=path.join(testDir,'ratunek.img'),stop=new AbortController();
+  r=await job.start(target,{scope:'disk',mode:'rescue',options:{back:true,skip:16}},res,stop.signal,x=>{if(x.copied>200*M)stop.abort();});
+  assert.strictEqual(r.status,'cancelled',JSON.stringify(r));const map=fs.readFileSync(res+'.map','utf8').trim().split('\n').slice(-2);assert.ok(map[0].endsWith('?')&&map[1].endsWith('+'),'kopia od końca: '+map);assert.ok(r.results[0].left>0);
   // wznowienie bez okna wyboru dysku, po numerze seryjnym
   r=await job.resume(res+'.map',null,signal());assert.strictEqual(r.status,'completed',JSON.stringify(r));assert.strictEqual(r.results[0].bad,0);
   await same(res,p.offset);i=await reader.inspectImage(res);assert.strictEqual(i.hashStatus,'match');
