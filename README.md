@@ -72,6 +72,13 @@ Darmowy program (GPL v3) do partycji w Windows 10/11, bez konta.
 Zmiany trafiają do kolejki z podglądem i są wykonywane dopiero po „Zastosuj”. Partycji systemowych, EFI, MSR i odzyskiwania program nie usuwa ani nie formatuje.
 Przed zmianami na partycjach miej kopię ważnych danych.
 
+## Kopia dysku i partycji (0.3.25)
+- Na mapie zaznaczasz cały dysk albo wybrane partycje. Cały dysk trafia do jednego pliku `.img`, każda partycja do osobnego `.pimg` z raportem SHA-256.
+- Dysk może być w użyciu: partycje NTFS z literą są czytane z migawki Windows (VSS). Partycja z BitLockerem jest w kopii odszyfrowana.
+- Tryb ratunkowy: kierunek od początku lub od końca, przeskok po błędzie, omijanie miejsc czytanych zbyt długo, doczytywanie sektor po sektorze, ponowne próby, wypełnienie zerami lub znacznikiem. Mapa `.map` ma format GNU ddrescue i pozwala wznowić kopię.
+- Kopia trafia na wolumin NTFS. Cały dysk i tryb ratunkowy wymagają innego dysku fizycznego.
+- Zawieszonego odczytu nie da się przerwać z programu: robi to dopiero sterownik dysku.
+
 ## Bezpieczeństwo kolejki
 
 Przed każdym zapisem program ponownie odczytuje dyski i weryfikuje plan,
