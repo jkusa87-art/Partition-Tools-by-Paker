@@ -27,10 +27,10 @@ const sel=(...n)=>src.partitions.filter(p=>n.includes(p.number)).map(({number,of
   assert.deepEqual(shadowTargets(src,plan(src,whole)).map(p=>p.letter),['C','D']);assert.deepEqual(shadowTargets(src,plan(src,c)),[]);assert.deepEqual(shadowTargets({...src,offline:true},plan(src,whole)),[]);
   // odczyt składany: dysk = 0x11, migawka A = 0xAA (reszta partycji z dysku), B zaszyfrowana = 0xBB + kopia sektora startowego + zera
   const boot=Buffer.alloc(512,0x77),fill=v=>async(p,l,o,t)=>{o.fill(v,t,t+l);};let raw=[];
-  const read=reader({raw:async(p,l,o,t)=>{raw.push([p,l]);o.fill(0x11,t,t+l);},shadows:[{offset:4096,size:8192,length:7680,read:fill(0xAA)},{offset:20480,size:4096,length:2048,encrypted:true,boot,read:fill(0xBB)}]});
-  const all=await read(0,32768),want=Buffer.alloc(32768,0x11);want.fill(0xAA,4096,4096+7680);want.fill(0xBB,20480,22528);want.fill(0x77,22528,23040);want.fill(0,23040,24576);assert.ok(all.equals(want));
+  const read=reader({raw:async(p,l,o,t)=>{raw.push([p,l]);o.fill(0x11,t,t+l);},shadows:[{offset:4096,size:8192,length:7680,read:fill(0xAA)},{offset:20480,size:4096,length:1536,bootAt:2048,encrypted:true,boot,read:fill(0xBB)}]});
+  const all=await read(0,32768),want=Buffer.alloc(32768,0x11);want.fill(0xAA,4096,4096+7680);want.fill(0xBB,20480,22016);want.fill(0,22016,22528);want.fill(0x77,22528,23040);want.fill(0,23040,24576);assert.ok(all.equals(want));
   assert.ok(raw.every(([p,l])=>p+l<=20480||p>=24576),'zaszyfrowana partycja nie jest czytana wprost');
   for(let i=0;i<300;i++){const a=Math.floor(Math.random()*64)*512,l=512*(1+Math.floor(Math.random()*(64-a/512)));assert.ok((await read(a,l)).equals(want.subarray(a,a+l)));}
-  const b=Buffer.alloc(512);b.write('NTFS    ',3,'latin1');b.writeUInt16LE(512,11);b.writeBigUInt64LE(2047n,40);assert.equal(ntfsBytes(b),2047*512);assert.equal(ntfsBytes(Buffer.alloc(512)),0);
+  const b=Buffer.alloc(512);b.write('NTFS    ',3,'latin1');b.writeUInt16LE(512,11);b.writeBigUInt64LE(2047n,40);b[13]=8;assert.deepEqual(ntfsBytes(b),{data:2040*512,boot:2047*512});b[13]=0xF4;b.writeBigUInt64LE(8191n,40);assert.deepEqual(ntfsBytes(b),{data:4096*512,boot:8191*512});assert.equal(ntfsBytes(Buffer.alloc(512)),null);
   console.log('PASS: plan kopii, wybór celu, migawki i odczyt składany');
 })().catch(e=>{console.error(e);process.exit(1);});

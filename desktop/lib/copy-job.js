@@ -39,13 +39,15 @@ function destination(snapshot,source,job,ranges,letter,free=true){
 /** Które partycje czytać z migawki: zamontowane NTFS w kopiowanym zakresie. */
 const shadowTargets=(d,ranges)=>d.offline?[]:(d.partitions||[]).filter(p=>/^[A-Z]$/.test(p.letter||'')&&p.volume?.fs==='NTFS'&&ranges.some(r=>p.offset>=r.offset&&p.offset+p.size<=r.offset+r.size));
 
-/** Rozmiar systemu plików NTFS z sektora startowego; ostatni sektor partycji to jego kopia. */
+/** Rozmiar NTFS z sektora startowego: dane w pełnych klastrach (tyle daje migawka) i miejsce kopii sektora startowego na końcu partycji. */
 function ntfsBytes(boot){
-  if(!Buffer.isBuffer(boot)||boot.length<512||boot.toString('latin1',3,7)!=='NTFS')return 0;
+  if(!Buffer.isBuffer(boot)||boot.length<512||boot.toString('latin1',3,7)!=='NTFS')return null;
   const bytes=boot.readUInt16LE(11),total=boot.readBigUInt64LE(40);const n=total*BigInt(bytes);
-  return bytes>=512&&n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):0;
+  const raw=boot[13],perCluster=raw>0x80?2**(256-raw):raw,cluster=bytes*perCluster;
+  if(bytes<512||!cluster||n<=0n||n>BigInt(Number.MAX_SAFE_INTEGER))return null;
+  return {data:Math.floor(Number(n)/cluster)*cluster,boot:Number(n)};
 }
-/** Jeden odczyt składany z dysku i migawek. shadows: [{offset,size,length,encrypted,boot,read}] */
+/** Jeden odczyt składany z dysku i migawek. shadows: [{offset,size,length,bootAt,encrypted,boot,read}] */
 function reader({raw,shadows}){
   return async(offset,length)=>{
     const out=Buffer.alloc(length);let at=offset;const end=offset+length;
@@ -53,8 +55,8 @@ function reader({raw,shadows}){
       const s=shadows.find(x=>at>=x.offset&&at<x.offset+x.size);
       let stop=s?s.offset+s.size:shadows.reduce((m,x)=>x.offset>at?Math.min(m,x.offset):m,end);stop=Math.min(stop,end);
       if(s&&at-s.offset<s.length){stop=Math.min(stop,s.offset+s.length);await s.read(at-s.offset,stop-at,out,at-offset);}
-      else if(s&&s.encrypted){ // koniec zaszyfrowanej partycji: kopia odszyfrowanego sektora startowego, dalej zera
-        const rel=at-s.offset-s.length;if(rel<s.boot.length)s.boot.copy(out,at-offset,rel,Math.min(s.boot.length,rel+stop-at));}
+      else if(s&&s.encrypted){ // koniec zaszyfrowanej partycji: zera i kopia odszyfrowanego sektora startowego
+        const b=s.offset+s.bootAt,from=Math.max(at,b),to=Math.min(stop,b+s.boot.length);if(from<to)s.boot.copy(out,from-offset,from-b,to-b);}
       else await raw(at,stop-at,out,at-offset);
       at=stop;
     }
@@ -82,8 +84,8 @@ function create(deps){
         await note([...await listed(),r.id]);
         const s={id:r.id,letter:p.letter,offset:p.offset,size:p.size,encrypted:p.bitlocker==='On',boot:Buffer.alloc(4096),h:null};list.push(s);
         s.h=await fs.open(r.device,'r');await readFull(s.h,0,4096,s.boot,0);
-        s.length=ntfsBytes(s.boot);s.boot=Buffer.from(s.boot.subarray(0,512));
-        if(!s.length||s.length>p.size||s.length%d.sector)throw Error(NO_SHADOW+p.letter+':');
+        const n=ntfsBytes(s.boot);s.boot=Buffer.from(s.boot.subarray(0,512));if(n){s.length=n.data;s.bootAt=n.boot;}
+        if(!s.length||s.bootAt>p.size||s.length%d.sector)throw Error(NO_SHADOW+p.letter+':');
         s.read=(pos,len,out,to)=>readFull(s.h,pos,len,out,to);
       }
       return list;
