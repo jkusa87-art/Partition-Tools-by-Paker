@@ -72,6 +72,12 @@ Darmowy program (GPL v3) do partycji w Windows 10/11, bez konta.
 Zmiany trafiają do kolejki z podglądem i są wykonywane dopiero po „Zastosuj”. Partycji systemowych, EFI, MSR i odzyskiwania program nie usuwa ani nie formatuje.
 Przed zmianami na partycjach miej kopię ważnych danych.
 
+## Przywracanie kopii na dysk (0.3.26)
+- `.img` na cały dysk (także większy, albo mniejszy, jeśli mieszczą się partycje), `.pimg` w miejsce istniejącej partycji.
+- Przed zapisem sprawdzana jest suma SHA-256 całej kopii, a po zapisie dane są odczytywane i porównywane. Wszystko na wybranym celu zostaje skasowane.
+- Zablokowane: dysk systemowy, dysk z plikiem kopii, dyski dynamiczne, BitLocker, partycje EFI i MSR.
+- Sprawdzone na dyskach wirtualnych Windows, nie na fizycznych. Uruchamianie Windows z przywróconego dysku nie było sprawdzane.
+
 ## Kopia dysku i partycji (0.3.25)
 - Na mapie zaznaczasz cały dysk albo wybrane partycje. Cały dysk trafia do jednego pliku `.img`, każda partycja do osobnego `.pimg` z raportem SHA-256.
 - Dysk może być w użyciu: partycje NTFS z literą są czytane z migawki Windows (VSS). Partycja z BitLockerem jest w kopii odszyfrowana.
@@ -111,7 +117,7 @@ Kliknij prawym przyciskiem dysk, partycję na mapie lub w tabeli albo wolny obsz
 ## Obraz sektorowy dysku (0.3.15)
 - W menu dysku: **Utwórz obraz dysku (SHA-256)**. Źródło musi być offline lub oznaczone przez Windows jako tylko do odczytu, bez aktywnego systemu Windows. Funkcja tworzy kopię wszystkich sektorów w pliku RAW `.img` i osobny raport SHA-256 JSON. Nie jest to migawka aktywnego systemu.
 - Nowy plik powstaje na innym, podstawowym dysku NTFS. Wymaga wolnego miejsca o rozmiarze całego źródła, nie obsługuje udziałów sieciowych ani punktów montowania folderów. Program nie nadpisuje istniejących plików. Odczyt źródła jest wyłącznie w trybie `r`.
-- Po zapisaniu obraz jest ponownie odczytany i porównany SHA-256; publikacja końcowej nazwy jest możliwa tylko po weryfikacji. Przerwane kopie pozostają wyraźnie oznaczone `.partial`. Obraz może zawierać dane prywatne i usunięte pliki. Przenoszenie obrazu na inny fizyczny dysk i przywracanie nie zostały jeszcze wdrożone.
+- Po zapisaniu obraz jest ponownie odczytany i porównany SHA-256; publikacja końcowej nazwy jest możliwa tylko po weryfikacji. Przerwane kopie pozostają wyraźnie oznaczone `.partial`. Obraz może zawierać dane prywatne i usunięte pliki.
 
 ## PS-009 – obrazy wybranych partycji (etap testowy)
 - Z menu dysku, partycji lub paska operacji wybierz **Obrazy wybranych partycji**. Lista pokazuje rozmiary, system plików, zajęte/wolne miejsce (jeśli Windows je podaje) oraz pierwszy i ostatni LBA. Wybrane partycje są kopiowane sektorowo, łącznie z wolną przestrzenią.
