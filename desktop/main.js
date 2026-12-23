@@ -19,7 +19,7 @@ function noRestore() { if (restoring || inspecting) throw new Error('Trwa przywr
 function diagnosticGuard() { noRestore(); if (queue.busy || !last || last.stale || last.ops.length) throw new Error('Najpierw odśwież dyski lub wyczyść kolejkę.'); }
 
 // kopie tablic partycji sprzed konwersji
-const oldBackups = () => path.join(app.getPath('documents'), 'Partition Tools - kopie'); // do wersji 0.3.27
+const oldBackups = () => path.join(app.getPath('documents'), 'Partition Tools - kopie'); // do wersji 0.3.28
 const backups = () => path.join(saveDir.current(), 'Kopie tablic partycji');
 const hasBackup = (d) => { try { return fs.readdirSync(d).some((n) => /\.ptbak$/i.test(n)); } catch { return false; } };
 const SITE = 'https://pakersoft.com/';
