@@ -290,29 +290,6 @@ const diskpart = (lines) => {
   console.log('MBR2GPT: na dysku bez Windows musi odmówić');
   const d = testDisk(SIZES[3]);
   await assert.rejects(disks.checkConvert({ type: 'convert', mode: 'system', disk: d.number, diskSize: d.size, serial: d.serial || '' }), (e) => { console.log('  ', e.message); return /MBR2GPT/.test(e.message); });
-  console.log('kopia dysku w użyciu: migawka, cały dysk, wybrana partycja, ratowanie od końca');
-  {
-    process.env.PAKER_NOTES=testDir;const job=disks.copyJob(),signal=()=>new AbortController().signal,reader=require('../desktop/lib/image-reader');
-    const shadows=()=>ps('@(Get-CimInstance Win32_ShadowCopy).Count'),before=shadows();
-    const target={disk:d.number,serial:d.serial,uniqueId:d.uniqueId,size:d.size};assert.ok(!d.offline&&!d.readOnly);
-    const p=d.partitions.find(x=>x.letter==='P'),selection=[{number:p.number,offset:p.offset,size:p.size,guid:p.guid,gptType:p.gptType,mbrType:p.mbrType}];
-    const same=async(file,base)=>{const h=fs.openSync(file,'r');try{const b=Buffer.alloc(p.size);fs.readSync(h,b,0,p.size,base);assert.ok(b.includes(payload.subarray(0,4096)),'brak danych w kopii');}finally{fs.closeSync(h);}};
-    const open=fs.openSync('P:\\w-uzyciu.txt','w');fs.writeSync(open,'otwarty plik');
-    let r=await job.start(target,{scope:'partitions',mode:'normal',selection},testDir,signal());
-    assert.strictEqual(r.status,'completed',JSON.stringify(r));assert.deepStrictEqual(r.warnings,[]);assert.strictEqual(fs.statSync(r.results[0].file).size,p.size);await same(r.results[0].file,0);
-    await require('../desktop/lib/partition-vhd').prepareSource(r.results[0].file);
-    const whole=path.join(testDir,'caly.img');r=await job.start(target,{scope:'disk',mode:'normal'},whole,signal());
-    assert.strictEqual(r.status,'completed',JSON.stringify(r));await same(whole,p.offset);let i=await reader.inspectImage(whole);assert.strictEqual(i.hashStatus,'match');assert.strictEqual(i.layoutError,null);
-    fs.closeSync(open);assert.strictEqual(shadows(),before,'migawki nie zostały usunięte');
-    await assert.rejects(job.start(target,{scope:'disk',mode:'normal'},whole,signal()),/już istnieje/);
-    const res=path.join(testDir,'ratunek.img'),stop=new AbortController();let first=null;
-    r=await job.start(target,{scope:'disk',mode:'rescue',options:{back:true,skip:16}},res,stop.signal,x=>{if(first===null)first=x.at;if(x.copied>200*M)stop.abort();});
-    assert.strictEqual(r.status,'cancelled',JSON.stringify(r));assert.ok(first>d.size/2,'kopia od końca');assert.ok(r.results[0].left>0);
-    // wznowienie bez okna wyboru dysku, po numerze seryjnym
-    r=await job.resume(res+'.map',null,signal());assert.strictEqual(r.status,'completed',JSON.stringify(r));assert.strictEqual(r.results[0].bad,0);
-    await same(res,p.offset);i=await reader.inspectImage(res);assert.strictEqual(i.hashStatus,'match');
-    for(const f of [whole,res])fs.unlinkSync(f);
-  }
   console.log('Operacje na VHD: OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => {
   for(const f of [...attached.keys(),...files]){try{unmount(f);if(files.includes(f)&&fs.existsSync(f))fs.unlinkSync(f);}catch(e){console.warn('Sprzątanie VHD:',f,e.message);}}

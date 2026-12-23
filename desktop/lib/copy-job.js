@@ -7,7 +7,7 @@ const {isDeepStrictEqual:same}=require('node:util');
 const {descriptor}=require('./partition-image');
 const {createImage,CHUNK}=require('./image');
 const R=require('./rescue');
-const NO_SHADOW='Nie udało się utworzyć migawki Windows. ';
+const NO_SHADOW='Nie udało się utworzyć migawki Windows. Odznacz ją, aby kopiować bez niej. ';
 
 /** Co kopiujemy: cały dysk albo sprawdzone zakresy partycji. */
 function plan(d,job){

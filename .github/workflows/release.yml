@@ -31,6 +31,7 @@ jobs:
           npm ci
           npm test
           node ../tools/smoke-disks.js
+          node ../tools/copy-test.js
           node ../tools/vhd-test.js
           npm run dist:win
       - name: Instalator (NSIS)
