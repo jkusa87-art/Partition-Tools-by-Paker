@@ -145,6 +145,17 @@
     $('#side').hidden = p !== 'partitions' || !data; $('main').scrollTop = 0;
   }
   for (const b of document.querySelectorAll('[data-page]')) b.onclick = () => setPage(b.dataset.page);
+  // instrukcja „Jak to działa” (wspólna: pakersoft.com/pomoc), otwarta na temacie bieżącego działu
+  $('#howTo').onclick = () => {
+    const f = document.createElement('iframe'), g = { images: 2, convert: 4, diag: 5 }[page] || 0;
+    f.title = window.T('Jak to działa');
+    f.src = `https://pakersoft.com/pomoc/?app=partition-tools&embed=1&g=${g}&lang=${window.PakerI18n.lang}&theme=${document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}`;
+    $('#guideNet').hidden = navigator.onLine; $('#guideBox').hidden = !navigator.onLine;
+    $('#guideBox').replaceChildren(...(navigator.onLine ? [f] : []));
+    $('#guideDialog').showModal();
+  };
+  $('#guideClose').onclick = () => $('#guideDialog').close();
+  $('#guideDialog').addEventListener('close', () => $('#guideBox').replaceChildren()); // zatrzymuje animację
   for (const sel of document.querySelectorAll('[data-disk]')) sel.onchange = () => { disk = Number(sel.value); seg = 0; show(); };
   function hideContext(restoreFocus = false) {
     const menu = $('#contextMenu');

@@ -210,3 +210,12 @@ header #paker-settings { color: #fff; opacity: 1; border-color: rgba(255,255,255
 .danger-box { background: #fdecea; color: #8e1b1b; border: 1px solid #e57373; } :root[data-theme="dark"] .danger-box { background: #43201f; color: #ffc4c0; border-color: #a34b47; }
 #rsOut { overflow-wrap: anywhere; --c-ok: #1e8449; --c-bad: #c62828; } :root[data-theme="dark"] #rsOut { --c-ok: #3fbf74; --c-bad: #ff8a80; } #rsOut .good { font-weight: 700; color: var(--c-ok); } #rsOut .warn { font-weight: 700; color: var(--c-bad); }
 #rsWhat { white-space: pre-line; }
+
+/* instrukcja „Jak to działa” */
+#howTo { margin-top: auto; }
+#guideDialog[open] { display: flex; flex-direction: column; gap: 6px; width: min(960px, calc(100vw - 24px)); height: min(700px, calc(100vh - 24px)); max-width: none; max-height: none; box-sizing: border-box; padding: 10px 12px; }
+.guide-head { display: flex; align-items: center; justify-content: space-between; } .guide-head h3 { margin: 0; }
+#guideBox:not([hidden]) { flex: 1; min-height: 0; display: flex; } #guideBox iframe { flex: 1; border: 0; }
+/* mapa dysku: wszystkie partycje i wolne miejsce muszą się zmieścić w ramce */
+.seg { min-width: 0 !important; flex-basis: 56px !important; flex-shrink: 1; }
+.map, .map .info { min-width: 0; }
