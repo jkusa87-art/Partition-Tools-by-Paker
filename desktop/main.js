@@ -1,5 +1,6 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, powerSaveBlocker } = require('electron');
+require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const fs = require('fs');
 const path = require('path');
 const saveDir = require('./paker-folder')('Narzędzia partycji', 'Partition Tools'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
