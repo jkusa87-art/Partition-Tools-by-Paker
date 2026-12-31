@@ -1,5 +1,6 @@
 'use strict';
-// Ikona, opis pliku i „uruchom jako administrator” bez rcedit – działa tak samo na Windows i na Linuksie.
+// Ikona i opis pliku bez rcedit – działa tak samo na Windows i na Linuksie.
+// Manifest zostaje „asInvoker”, o zgodę administratora prosi administrator.js.
 const fs = require('fs');
 const path = require('path');
 
@@ -25,12 +26,6 @@ module.exports = async (context) => {
     FileVersion: version, ProductVersion: version
   });
   vi.outputToResourceEntries(res.entries);
-
-  const manifest = res.entries.find((e) => e.type === 24);
-  const xml = Buffer.from(manifest.bin).toString('utf8');
-  const out = xml.replace(/level=(["'])asInvoker\1/, 'level="requireAdministrator"');
-  if (!out.includes('requireAdministrator')) throw new Error('Nie udało się ustawić uprawnień administratora w manifeście.');
-  manifest.bin = Buffer.from(out, 'utf8');
 
   res.outputResource(exe);
   fs.writeFileSync(file, Buffer.from(exe.generate()));

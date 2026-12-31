@@ -186,7 +186,8 @@ ipcMain.handle('feedback:send', async (_e, { kind, text, withShot, withInfo }) =
   await shell.openExternal(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(MAIL)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
 });
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (require('./administrator.js')({ app, dialog, name: 'Partition Tools by Paker', text: { pl: 'Program potrzebuje zgody administratora, aby czytać i zmieniać partycje.', en: 'The program needs administrator permission to read and change partitions.' } })) app.exit(0);
+else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => { process.env.PAKER_NOTES = app.getPath('userData'); convert.setBackupDir(backups()); createWindow();

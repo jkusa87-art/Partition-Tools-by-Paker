@@ -1,6 +1,6 @@
 ﻿; Standard aktualizacji rodziny Paker (desktop/wznowienie.js): otwarty program sam zapisuje pracę i się zamyka, a po aktualizacji wraca z tym samym.
 ; Gdy odmówi (trwa pobieranie, nagranie, zapis na dysk albo praca nie mieści się w kopii), nic nie jest zabijane.
-; Lista procesów prosto z Windows: tasklist zależy od usługi WMI i zajęty zwracał błąd, który wyglądał jak zamknięty program.
+; Lista procesów prosto z Windows: szybciej i pewniej niż przez tasklist, który zależy od usługi WMI.
 !macro PakerCzyDziala NAZWA ; $3 = "0", gdy program działa
   StrCpy $3 1
   System::Call 'kernel32::CreateToolhelp32Snapshot(i 2, i 0) p.r4'
