@@ -33,6 +33,7 @@ VIAddVersionKey "CompanyName" "Paker"
 !include "LogicLib.nsh"
 !include "nsDialogs.nsh"
 !include "skroty.nsh"
+!include "wznowienie.nsh"
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -235,6 +236,7 @@ Section "Program" SecMain
   SectionIn RO
   SetShellVarContext all
   ; zamknij działającą wersję (aktualizacja)
+  !insertmacro PakerZapiszPrace "Partition Tools by Paker"
   nsExec::Exec 'taskkill /im "${EXE}" /f'
   Sleep 400
   ; folder instalacji zawsze kończy się na „Partition Tools by Paker” – odinstalowanie nie usunie cudzych plików

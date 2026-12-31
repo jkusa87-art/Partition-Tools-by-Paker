@@ -1,5 +1,5 @@
-## Partition Tools by Paker 0.3.31
+## Partition Tools by Paker 0.3.32
 
-Na komputerze prawy przycisk myszy w polach tekstowych otwiera menu „Wytnij, Kopiuj, Wklej, Zaznacz wszystko”, więc tekst można wkleić myszą.
+Aktualizacja przy otwartym programie: program sam się zamyka, a po aktualizacji otwiera się ponownie. W czasie operacji na dysku i z niezastosowanymi zmianami w kolejce odmawia, więc nic nie zostanie przerwane.
 
-On computers, right-clicking a text field opens a “Cut, Copy, Paste, Select all” menu, so text can be pasted with the mouse.
+Updating while the program is open: the program closes by itself and opens again afterwards. During disk operations or with pending changes in the queue it refuses, so nothing is interrupted.

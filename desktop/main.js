@@ -1,6 +1,7 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, powerSaveBlocker } = require('electron');
 require('./menu-pol.js'); // Wklej pod prawym przyciskiem
+const idle = require('./zajete.js'); // przed pierwszym ipcMain.handle
 const fs = require('fs');
 const path = require('path');
 const saveDir = require('./paker-folder')('Narzędzia partycji', 'Partition Tools'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
@@ -188,7 +189,11 @@ ipcMain.handle('feedback:send', async (_e, { kind, text, withShot, withInfo }) =
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { process.env.PAKER_NOTES = app.getPath('userData'); convert.setBackupDir(backups()); createWindow(); });
+  app.whenReady().then(() => { process.env.PAKER_NOTES = app.getPath('userData'); convert.setBackupDir(backups()); createWindow();
+    // zaplanowanych zmian nie przenosimy: układ dysku mógłby być już inny, więc z kolejką program się nie zamyka
+    const work = require('./praca.js')({ app, window: () => win, idle, may: () => !queue.busy && !restoring && !inspecting && !(last && last.ops && last.ops.length) }); work.restore(); // aktualizacja otwartego programu
+    require('./wznowienie.js')(app, work.save);
+  });
   app.on('window-all-closed', () => app.quit());
 }
 

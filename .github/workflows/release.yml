@@ -44,6 +44,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
           Pop-Location
           Copy-Item "desktop\installer\PartitionTools-Setup-$v.exe" PartitionTools-Windows.exe
+      - name: Aktualizacja otwartego programu
+        shell: pwsh
+        run: |
+          node tests/wznowienie.cjs; if ($LASTEXITCODE) { throw 'zapis pracy' }
+          ./tests/wznowienie.ps1 -Setup PartitionTools-Windows.exe -Exe "$env:ProgramFiles\Partition Tools by Paker\Partition Tools by Paker.exe"
       - uses: actions/upload-artifact@v4
         with: { name: windows-installer, path: PartitionTools-Windows.exe }
       - name: Wydanie (tylko dla nowej wersji)
